@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any  # Any: decoded JSON (records, tunings, configs)
 
-from . import agents, clock, connectors, delegate, floors, limits, natives, projects, shared, team, usage
+from . import agents, clock, connector_report, connectors, delegate, floors, limits, natives, projects, shared, team, usage
 from .catalog import (
     AUTO_EFFORTS,
     MODELS,
@@ -285,7 +285,10 @@ def _cmd_stats(_args: argparse.Namespace) -> int:
             "least: output tokens are a lower bound; cache reads are the context read again every turn)"
         )
         print(table(["agent", "model/effort", "n", "turns", "peak ctx", "cache read", "cost ≥", "total ≥"], rows))
-    if not hook_rows and not measured:
+    delegated = connector_report.stats_text()
+    if delegated:
+        print(("\n" if hook_rows or measured else "") + delegated)
+    if not hook_rows and not measured and not delegated:
         print(f"no hook decisions and no measured subagents in {home()} yet")
     return 0
 
@@ -403,7 +406,7 @@ def _cmd_usage(args: argparse.Namespace) -> int:
             f"which tokens move the window: not enough samples yet ({len(spans)} intervals, "
             f"{usage.MIN_INTERVALS} needed); `router statusline` keeps them while you work"
         )
-        return 0
+        return _usage_split(spent)
     print(
         "\nwhich tokens move the window: one point of the week priced in each weighting; the steadiest price "
         "(lowest spread) is the weighting the window counts"
@@ -414,6 +417,16 @@ def _cmd_usage(args: argparse.Namespace) -> int:
             [[f.name, f.intervals, f"{f.spread:.0%}", _per_point(f)] for f in fits],
         )
     )
+    return _usage_split(spent)
+
+
+def _usage_split(spent: usage.Spent) -> int:
+    chat = [c for c in spent.calls if not c.sidechain]
+    side = [c for c in spent.calls if c.sidechain]
+    split = connector_report.usage_split(
+        (len(chat), sum(c.usage.total for c in chat)), (len(side), sum(c.usage.total for c in side)), since=spent.since
+    )
+    print("\n" + split)
     return 0
 
 
@@ -822,8 +835,12 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 ),
             )
         )
+    connector_checks, connector_warnings = connector_report.doctor_lines(live=args.live)
+    checks += connector_checks
     for passed, text in checks:
         print(("ok     " if passed else "FAIL   ") + text)
+    for text in connector_warnings:
+        print("warn   " + text)
     return 0 if all(passed for passed, _ in checks) else 1
 
 
@@ -851,6 +868,13 @@ def _cmd_cells(_args: argparse.Namespace) -> int:
 
 
 def _cmd_config(args: argparse.Namespace) -> int:
+    try:
+        said = connector_report.apply(args.connector, args.settings)
+    except connector_report.ConfigError as exc:
+        print(f"router: {exc}", file=sys.stderr)
+        return 2
+    if said:
+        print(said)
     if args.lean is not None:
         write_config(lean=None if args.lean == "on" else False)
     if args.natives is not None:
@@ -876,6 +900,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"read-only agent for reading tasks: {'off' if cfg.get('lean') is False else 'on'}")
     print(f"native settings written once into settings.json: {'on' if natives.enabled() else 'off'}")
     print(f"profiles `router usage` reads: {', '.join(_home_relative(p) for p in _usage_profiles(None))}")
+    for line in connector_report.config_lines():
+        print(line)
     print(f"(in {config_path()})")
     return 0
 
@@ -998,6 +1024,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="other Claude profiles signed in to the same account, "
         "which `router usage` reads too (they share its windows); none clears them",
     )
+    sg.add_argument(
+        "--connector",
+        choices=connectors.names(),
+        metavar="NAME",
+        help="set a connector's settings: --connector NAME key=value ... (none removes a key; no pairs configures it "
+        "as it is; off removes the connector); never a key, token or secret",
+    )
+    sg.add_argument("settings", nargs="*", metavar="key=value", help="settings for --connector")
     sg.set_defaults(func=_cmd_config)
 
     su = sub.add_parser("usage", help="the account's seven-day window day by day, and which tokens of the transcripts move it")

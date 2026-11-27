@@ -279,6 +279,7 @@ class Call:
     at: float  # epoch seconds
     model_id: str
     usage: Usage
+    sidechain: bool = False  # made by a subagent, not the main chat
 
 
 @dataclass
@@ -319,7 +320,9 @@ def transcript_calls(path: Path, *, seen: set[str] | None = None) -> Iterator[Ca
         if key in seen:
             continue
         seen.add(key)
-        yield Call(moment.timestamp(), model_id(str(message.get("model") or "")) or "", _usage(usage))
+        yield Call(
+            moment.timestamp(), model_id(str(message.get("model") or "")) or "", _usage(usage), bool(entry.get("isSidechain"))
+        )
 
 
 def spent(profiles: list[Path], *, since: datetime) -> Spent:
