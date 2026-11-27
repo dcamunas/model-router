@@ -196,5 +196,14 @@ def test_usage_splits_chat_subagents_and_connectors(capsys):
 
 
 def test_config_takes_where_a_key_is_kept(state):
-    assert main(["config", "--connector", "gemini", "key_env=MY_GEMINI_KEY", "keychain_service=gemini-work"]) == 0
-    assert connectors.settings("gemini") == {"key_env": "MY_GEMINI_KEY", "keychain_service": "gemini-work"}
+    assert (
+        main(
+            ["config", "--connector", "gemini", "key_env=MY_GEMINI_KEY", "keychain_service=gemini-work", "max_output_tokens=4096"]
+        )
+        == 0
+    )
+    assert connectors.settings("gemini") == {
+        "key_env": "MY_GEMINI_KEY",
+        "keychain_service": "gemini-work",
+        "max_output_tokens": 4096,
+    }

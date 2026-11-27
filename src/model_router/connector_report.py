@@ -16,7 +16,7 @@ from .connectors.base import ConnectorError, Request
 from .fmt import money, table
 from .paths import home, read_config, read_jsonl, write_config
 
-SECRET_WORDS = ("key", "token", "secret")  # a setting with one of these in its name is a credential
+SECRET_WORDS = ("key", "apikey", "token", "secret", "password")  # a setting named with one of these words is a credential
 WHERE_SECRETS_ARE = ("key_env", "keychain_service")  # these name where a key is kept, never the key
 LIST_KEYS = ("models", "verify_env")
 
@@ -57,7 +57,7 @@ def set_connector(name: str, pairs: list[str]) -> str:
         key = key.strip()
         if not sep or not key:
             raise ConfigError(f"{pair!r} is not key=value")
-        if key not in WHERE_SECRETS_ARE and any(word in key.lower() for word in SECRET_WORDS):
+        if key not in WHERE_SECRETS_ARE and set(key.lower().replace("-", "_").split("_")) & set(SECRET_WORDS):
             raise ConfigError(f"refusing {key!r}: a secret never goes in config.json; keep it in the environment or the keychain")
         if raw.strip().lower() == "none":
             current.pop(key, None)

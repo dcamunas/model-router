@@ -32,3 +32,20 @@ profiles on one machine share no decisions, measurements, limits or settings.
   ever removes is `env.CLAUDE_CODE_SUBAGENT_MODEL`, which 0.23 wrote, and only while it still holds the router's
   `sonnet`.
 - `router plan`, `router stats`, `router cells` and `router doctor` without `--live` call nothing.
+
+## With connectors
+
+Only when you set one up ([Connectors](connectors.md)), and only when you or Claude run `router ask` or
+`router delegate`. The hook sends nothing to another provider.
+
+- `router ask` sends the prompt and the files you name (whole or by line range), nothing else. Files that look like
+  a secret (`.env`, keys, certificates, credentials) and paths outside the repository are refused first.
+- `router delegate` gives Codex a worktree: a copy of the repository at `HEAD`. Codex reads what it needs from it,
+  and OpenAI receives what it reads. Do not delegate in a repository whose files must not leave your machine.
+- Gemini gets a key of your own from `GEMINI_API_KEY` or the keychain; the key goes in one header and is never
+  written to disk, a log or an error. Codex starts with a clean environment: your other variables are not passed.
+- `connectors.jsonl` in the router's state folder keeps numbers and hashes only: the connector, model, tokens, cost,
+  time, errors, the check's verdict and a hash of the prompt. Never the prompt, the files or the answer.
+- An answer longer than 8000 characters is cut in the chat and kept whole under `~/.claude/model-router/connectors/`.
+  A delegation keeps its patch and the check's logs under `delegations/`, and its worktree under `worktrees/`, until
+  you apply or discard it, or seven days pass.

@@ -2,6 +2,44 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [0.30.0] - 2026-11-27
+
+### Added
+
+- Connectors, models of other providers reached on request and never by the hook: a contract (request, result,
+  eight error kinds with one consequence each, file packing, clean environment, limits, log) and a registry that
+  loads a connector only when it is used. See [docs/connectors.md](docs/connectors.md).
+- Gemini connector through the API with a key of your own (`GEMINI_API_KEY` or the macOS keychain item
+  `gemini-api-key`): `ask` only, optional JSON schema, effort as `thinkingLevel`, default model
+  `gemini-4-hydrogen`. Prices table as of 27/11/2026; a model without a price has no cost.
+- Codex connector through `codex exec` (the `codex` CLI, or `npx` with a pinned version), on a ChatGPT
+  subscription or with `CODEX_API_KEY`: `ask` in an empty read-only directory with the shell off, and `delegate`.
+- `router ask CONNECTOR "question" --files path:10-80 [--schema FILE]`.
+- `router delegate`: a task in a disposable git worktree from `HEAD`, checked by the router with `--verify`, one
+  retry with the check's log, and `--list`, `--diff`, `--apply` (never a commit) and `--discard`. Delegations
+  expire after seven days.
+- `router config --connector NAME key=value` (`none` removes a key, `off` removes the connector).
+- `router doctor` lines per connector (`--live` makes each answer once), a connectors table in `router stats`, and
+  in `router usage` the period's tokens split between the main chat, Claude subagents and connectors.
+- The skill `router` has a section "Other providers"; the session context gets one sentence on them, only when
+  connectors are set up.
+
+### Changed
+
+- A connector's spent quota is kept in `limits.json` under its own name, apart from the Claude models' limits: it
+  is left out of the session context's sentence on Claude usage limits, and named in the connectors sentence.
+- README and docs no longer say the router is "Claude models only".
+
+### Security
+
+- Delegated worktrees are untrusted: git runs there without hooks, fsmonitor or external diff, and only while the
+  worktree's `.git` link is unchanged.
+- The `--verify` check runs with a clean environment (plus the names in `verify_env`), so your keys stay out of code
+  a connector wrote.
+- A delegation id is validated before it names a folder.
+- Files that look like secrets and paths outside the repository are refused when packing files for a provider, and
+  `router config --connector` refuses a setting that would hold a key, token or secret.
+
 ## [0.29.0] - 2026-11-27
 
 ### Added

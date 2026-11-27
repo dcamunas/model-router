@@ -49,9 +49,35 @@ router config --min-effort medium
 # The other profiles signed in to the same account, which `router usage` reads too
 router config --usage-profiles ~/.claude-other
 
+# Other providers, on request ([Connectors](connectors.md)): a question about the files you name
+router ask gemini "Which of these functions is never called?" --files src/a.py:10-80 src/b.py
+router ask codex "Summarise this module" --files src/a.py --schema answer.json --effort high --json
+#   router: gemini/gemini-4-hydrogen · 5312 tokens · $0.0121 · 6.4s   (on stderr)
+
+# A whole task in a disposable worktree from HEAD; the router runs the check, one retry with its log
+router delegate codex --verify "uv run pytest -q" "Add a --json flag to the export command"
+router delegate --list            # this repository's delegations
+router delegate --diff ID         # print the patch
+router delegate --apply ID        # apply it to the working tree, never a commit (--force: a failed one too)
+router delegate --discard ID      # drop it and its worktree
+#   --no-verify goes without a check; --risk critical needs --allow-critical; --verify-timeout SECONDS
+
+# Set a connector up, change a setting, or take it away; a key, token or secret is refused
+router config --connector gemini model=gemini-4-hydrogen effort=medium
+router config --connector codex off
+
 # Is everything in place: claude, the plugin and its Python, the settings, limits, floors and state
 router doctor                # inside Claude Code: /model-router:doctor
 ```
+
+`router ask` prints the answer on stdout and a line with model, tokens, cost and time on stderr. The prompt is an
+argument, or `-` or nothing to read stdin. Its exit code is 2 when the request is wrong, the connector is missing
+or signed out, and 1 for any other failure.
+
+`router doctor` adds a line per configured connector (available or not, and until when its quota is held);
+`--live` also makes each answer one `ask`. `router stats` ends with a table of calls, errors, checks, accepted
+delegations, tokens, cost and median time per connector and model. `router usage` ends with the period's tokens
+split between the main chat, the Claude subagents and the connectors.
 
 Exit codes: 0 when the command did its job, 1 when a check of `router doctor` failed, 2 when the command could
 not run, with one line on stderr saying why.

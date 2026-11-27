@@ -1,0 +1,152 @@
+# Connectors: Gemini and Codex
+
+[← README](../README.md)
+
+Models of other providers, reached on request. The hook never uses them. Jump to [Gemini](#gemini),
+[Codex](#codex), [Delegating a task](#delegating-a-task) or [Set up](#set-up).
+
+## What they are and why
+
+Claude Code's Agent tool runs Claude models only. A connector is how the router reaches another provider
+anyway: Claude calls `router ask` or `router delegate` from the shell, when the `router` skill says so ("Other
+providers") and the session context names the connector. The hook never routes a subagent to one.
+
+What it saves is Claude quota and this chat's context: the work and its reading happen elsewhere, and only a short
+answer comes back (at most 8000 characters; a longer one stays on disk). It helps **before** a usage limit, not
+after. When the account's limit is spent, the chat stops too, and no connector brings it back.
+
+A connector is off until you set it up ([Set up](#set-up)). With none set up, the session context says nothing
+about them and costs nothing.
+
+| Connector | Does | Reached through | Billed |
+|---|---|---|---|
+| `gemini` | `ask` | the Gemini API, with a key of your own | API, at list price |
+| `codex` | `ask`, `delegate` | the `codex` CLI | your ChatGPT plan, or an API key |
+
+## Gemini
+
+`router ask gemini "<question>" --files src/a.py:10-80`
+
+- **Key.** From `GEMINI_API_KEY`, else on macOS from the keychain item `gemini-api-key`. The settings `key_env` and
+  `keychain_service` rename those two places. The key goes out in one request header and is never stored, logged
+  or put in an error message.
+- **Model.** `gemini-4-hydrogen` by default, which has a free tier. `--model` or the `model` setting changes it.
+- **Only `ask`.** `router delegate gemini` is refused: a delegated task needs a working copy, which is Codex's job.
+- **Schema.** `--schema FILE` asks for JSON that validates against it, and the answer is printed as JSON. An answer
+  that is not JSON is retried once.
+- **Effort.** `--effort` (or the `effort` setting) becomes the model's `thinkingLevel`: `low` to `LOW`, `medium` to
+  `MEDIUM`, `high` to `HIGH`, `xhigh` and `max` to `XHIGH`. Without one the model decides how long to think.
+- **Output.** At most 8192 tokens per answer, thinking included (`max_output_tokens` in config.json changes it). A
+  cut answer says so; a cut answer with a schema is `bad_output`.
+- **Errors.** HTTP 400 is `invalid`; 401 and 403 are `auth`; 402 and 429 are `limited` (with the reset when the
+  provider says how long to wait); 408 and a slow answer are `timeout`; no network is `unavailable`; a prompt or
+  answer the provider blocks is `permission`. Anything else is `failed`.
+
+Google AI Plus and Antigravity sign-ins are **not** used. Their terms forbid third-party tools, so the router
+reaches Gemini only through the API.
+
+## Codex
+
+`router ask codex "<question>" --files ...` and `router delegate codex --verify "<check>" "<brief>"`
+
+- **The CLI.** The `codex` command if it is installed, else `npx -y @openai/codex@0.172.0`. The `command` setting
+  names another one.
+- **Access.** It is either a subscription or an API key, never both, and the router never switches on its own.
+  `access=subscription` (the default) uses your ChatGPT sign-in (`codex login`): work spends the plan's quota and
+  has no cost in dollars. `access=api` uses `CODEX_API_KEY` (`codex login --with-api-key`), billed separately
+  at list price.
+- **Models.** The CLI lists none: `model` and `models` are yours to set.
+- **`ask`.** The files are inlined in the prompt. Codex runs in an empty temporary directory, read-only, with the
+  shell off, so it cannot read the repository or the machine.
+- **`delegate`.** See below.
+- **Environment.** The CLI starts with a clean environment: `PATH`, `HOME` and a few more, `CODEX_HOME`, and
+  `CODEX_API_KEY` only with `access=api`. No other variable of yours crosses over.
+- **Errors.** Read from the CLI's own failure message: sign-in problems are `auth`, quota wording is `limited`,
+  sandbox refusals are `permission`, a timeout is `timeout`, a missing CLI is `unavailable`.
+
+## Delegating a task
+
+`router delegate codex --verify "uv run pytest -q" "<brief>"` hands a whole, fully defined task to Codex, with a
+check that proves it. Steps:
+
+1. **Worktree.** The router creates a detached git worktree from `HEAD`, outside the repository, under
+   `~/.claude/model-router/worktrees/`. Uncommitted changes are not in it, and the command warns when there are
+   any.
+2. **Work.** Codex runs there with write access to that worktree only and no network.
+3. **Check.** The router runs `--verify` in the worktree, not Codex, and with a clean environment: only the usual
+   few variables plus those named in the `verify_env` setting. The check runs code Codex wrote, so your keys stay
+   out of it. `--verify-timeout` (900 s by default) bounds it. `--no-verify` goes without a check; one of the two
+   is required.
+4. **One retry.** If the check fails, Codex gets a second try with the last 3000 characters of the check's output.
+   Then the check runs again. The result is `passed`, `failed` or, with `--no-verify`, `unverified`.
+5. **Patch.** The change against the base commit is kept as a patch, with its stat. No change is `failed`.
+6. **You decide.** `--list` shows this repository's delegations. `--diff ID` prints the patch (clipped; the
+   file's path when it is cut). `--apply ID` applies it to the working tree and drops the worktree: it never
+   commits. `--discard ID` drops it. `--apply` takes only `passed` and `unverified` delegations; `--force` also
+   takes a `failed` one. When `HEAD` has moved since the base, the patch is applied three-way and a conflict stops it.
+
+A task with `--risk critical` is refused unless you pass `--allow-critical`. A delegation nobody applied or
+discarded expires after seven days and its worktree is removed.
+
+The worktree is treated as untrusted, because Codex can write anything in it. Git runs there with no hooks, no
+fsmonitor and no external diff program, and only while the worktree's `.git` link is the one git wrote. If the link
+changed, nothing of that delegation is kept. A delegation id must look like `20261127T101500-a1b2c3`.
+
+## Set up
+
+Nothing is on until `router config --connector NAME` names it.
+
+```bash
+# Gemini: the key is in GEMINI_API_KEY or the keychain, not here
+router config --connector gemini model=gemini-4-hydrogen effort=medium
+
+# Codex on a ChatGPT plan; models is a comma list
+router config --connector codex model=gpt-6.1-terra models=gpt-6.1-terra,gpt-6.2-sol
+
+# Codex with an API key, and the variables the --verify check may keep
+router config --connector codex access=api verify_env=UV_CACHE_DIR
+
+router config --connector codex            # configure it as it is
+router config --connector codex effort=none   # none removes a key
+router config --connector codex off        # remove the connector
+```
+
+- A setting named with the word `key`, `apikey`, `token`, `secret` or `password` (`api_key`, `client_secret`) is
+  refused: a secret never goes in config.json. `max_output_tokens` is fine, and so are the two settings that only say
+  where a key is kept (`key_env`, `keychain_service`).
+- `models` and `verify_env` take comma lists. A number or `true`/`false` is stored as such.
+- `prices` overrides or adds a model's price in config.json under the connector, by hand:
+  `{"connectors": {"gemini": {"prices": {"gemini-4-neon": [3.0, 15.0, 0.15]}}}}`, in USD per million tokens as input,
+  output and cached input.
+
+### Prices
+
+Gemini costs come from a table copied from the provider's pricing page on 27/11/2026; Codex costs, only with
+`access=api`, from an OpenAI table of the same date. They are list prices. A model that is not in the table, and
+not in `prices`, has **no cost**: the router shows none rather than a guess. Work on a subscription has no cost
+either; it spends the plan's quota, which `router stats` counts in runs.
+
+## What the commands show
+
+- `router doctor` has one line per configured connector: `connector gemini: available`, or a warning
+  `not available (what to set)`. A spent quota adds `; quota held until <time>`. `--live` makes each available
+  connector answer one `ask`.
+- `router stats` ends with a table per connector and model: calls, errors, checks passed/failed/unverified,
+  delegations accepted of those decided, tokens, cost and median seconds.
+- `router usage` ends with where the period's tokens went: main chat, Claude subagents and connectors, as shares.
+  It is the baseline to see what delegating saves.
+- A connector's spent quota is kept in `limits.json` under its own name, apart from the Claude models' limits, and
+  the session context names it as over its quota. The router refuses a call to it until the reset.
+
+## Not verified yet
+
+Written from the CLI's documentation, not yet run against a live Codex:
+
+- the `approval_policy` setting passed to `codex exec`;
+- the `model_reasoning_effort` key and its values;
+- the `sandbox_workspace_write.network_access` key that keeps a delegated task off the network;
+- the wording of Codex's usage-limit message, which decides when a failure counts as `limited`;
+- whether reasoning tokens are counted in the output tokens it reports.
+
+If a key is wrong, `router doctor --live` and a first small `ask` show it. Calibrate on your machine before relying
+on `delegate`.
