@@ -230,3 +230,18 @@ def test_the_registry_builds_it(state):
     built = connectors.get("codex", {"command": "codex"})
     assert isinstance(built, CodexConnector) and built.name == "codex" and built.access == "subscription"
     assert built.capabilities == {"ask", "delegate", "schema"}
+
+
+def test_models_come_from_the_clis_list_of_the_account_without_the_hidden_ones(monkeypatch, tmp_path):
+    import json as _json
+    import os
+
+    entries = [
+        {"slug": "gpt-reserve", "visibility": "hide", "priority": 1},
+        {"slug": "gpt-5.6-terra", "visibility": "list", "priority": 3},
+        {"slug": "gpt-6-luna", "visibility": "list", "priority": 2},
+    ]
+    (Path(os.environ["CODEX_HOME"]) / "models_cache.json").write_text(_json.dumps({"models": entries}))
+    connector = CodexConnector({})
+    assert connector.models() == ["gpt-6-luna", "gpt-5.6-terra"] and connector.model == "gpt-6-luna"
+    assert CodexConnector({"model": "gpt-5.6-luna"}).model == "gpt-5.6-luna"

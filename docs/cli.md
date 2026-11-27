@@ -50,6 +50,9 @@ router config --min-effort medium
 router ask auto --kind summarize --risk low "Summarise the changes" --files CHANGELOG.md
 router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run flag"
 
+# Release one hold (a Claude model, a connector, or one model of a connector), as `router limits` lists it
+router limits --forget gemini/gemini-4-neon
+
 # When a window of the account passes this percent, ask Claude to hand delegable work to the connectors (70 by
 # default; off never asks)
 router config --delegate-at 60

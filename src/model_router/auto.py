@@ -40,7 +40,7 @@ RISK_EFFORT: dict[str, str] = {"low": "low", "medium": "medium", "high": "high"}
 # None: the connector's own model (its `model` setting, or the CLI's default)
 MODELS: dict[str, dict[str, str | None]] = {
     "gemini": {"low": None, "medium": None, "high": "gemini-4-neon"},
-    "codex": {"low": None, "medium": None, "high": None},
+    "codex": {"low": None, "medium": None, "high": "gpt-5.6-terra"},
 }
 
 

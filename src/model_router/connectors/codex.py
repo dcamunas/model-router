@@ -9,6 +9,7 @@ clean environment (see `base.clean_env`) and approvals off, since nobody is ther
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ from ..catalog import Usage
 from . import base, prices
 from .base import ConnectorError, Request, Result
 
+MODELS_CACHE = "models_cache.json"  # what the CLI keeps of the models the account offers (checked on 0.172.0)
 CODEX_VERSION = "0.172.0"  # the release `npx` fetches when no `codex` is installed
 LOGIN_TIMEOUT = 60.0
 MAX_MESSAGE_CHARS = 300
@@ -98,15 +100,29 @@ class CodexConnector:
         return False, AUTH_HINT
 
     def models(self) -> list[str]:
-        """Return the models set in `connectors.codex.models`; the CLI cannot list them.
+        """Return the models this account can pick, first the one Codex puts first: `connectors.codex.models` when
+        set, else the list the CLI keeps of what the account offers (`models_cache.json` in CODEX_HOME), without the
+        models it hides.
 
         Raises:
-            ConnectorError: `unavailable` when none are set.
+            ConnectorError: `unavailable` when neither says.
         """
         listed = self.settings.get("models")
         if listed:
             return [str(m) for m in listed]
-        raise ConnectorError("unavailable", "the codex CLI lists no models; set connectors.codex.models")
+        offered = offered_models(codex_home())
+        if offered:
+            return offered
+        raise ConnectorError("unavailable", "no list of models yet: run codex once, or set connectors.codex.models")
+
+    @property
+    def model(self) -> str | None:
+        """Return the model a request without one runs on: the `model` setting, else the first model offered."""
+        configured = self.settings.get("model")
+        if configured:
+            return str(configured)
+        offered = offered_models(codex_home())
+        return offered[0] if offered else None
 
     # ---- a request -------------------------------------------------------------------------------------------------
 
@@ -117,7 +133,7 @@ class CodexConnector:
     def _once(self, request: Request) -> Result:
         """Run Codex one time and turn whatever happens into a Result."""
         started = time.monotonic()
-        model = request.model or self.settings.get("model")
+        model = request.model or self.model  # named, so the result and the log say which model did the work
         try:
             result = self._execute(request, model)
         except ConnectorError as exc:
@@ -200,6 +216,29 @@ class CodexConnector:
         return Result(
             self.name, model or "default", text=shown, parsed=parsed, usage=events.usage, cost_usd=cost, raw_path=raw_path
         )
+
+
+def codex_home() -> Path:
+    """Return the folder the CLI keeps its sign-in and caches in: CODEX_HOME, else ~/.codex."""
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def offered_models(home: Path) -> list[str]:
+    """Return the models the CLI lists for this account, in its own order (`priority`), without the hidden ones;
+    empty when it has not fetched the list yet or the file is not the shape known.
+    """
+    try:
+        data = json.loads((home / MODELS_CACHE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    entries = data.get("models") if isinstance(data, dict) else None
+    shown = [m for m in entries or [] if isinstance(m, dict) and m.get("visibility") == "list" and m.get("slug")]
+
+    def priority(entry: dict[str, Any]) -> int:
+        value = entry.get("priority")
+        return value if isinstance(value, int) else 99
+
+    return [str(m["slug"]) for m in sorted(shown, key=priority)]
 
 
 def _parse_events(stdout: str) -> _Events:

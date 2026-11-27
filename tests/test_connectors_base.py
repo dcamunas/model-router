@@ -134,3 +134,12 @@ def test_forget_drops_one_hold_and_leaves_the_rest(state):
     limits.record_failure("codex", limits.Probe("rejected", until=until, window="codex"))
     assert limits.forget("gemini") and not limits.forget("gemini")
     assert "gemini" not in limits.active() and "codex" in limits.active()
+
+
+def test_router_limits_forget_releases_one_hold(state, capsys):
+    from model_router.cli import main
+
+    until = base.clock.now() + timedelta(days=7)
+    limits.record_failure("gemini/gemini-4-neon", limits.Probe("rejected", until=until, window="gemini/gemini-4-neon"))
+    assert main(["limits", "--forget", "gemini/gemini-4-neon"]) == 0
+    assert "released" in capsys.readouterr().out and not limits.active()

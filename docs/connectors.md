@@ -44,7 +44,9 @@ about them and costs nothing.
   network is `unavailable`; a prompt or answer the provider blocks is `permission`. Anything else is `failed`.
 - **Quotas are per model.** Gemini counts each model apart, so a 429 holds that model only (`gemini/<model>` in
   `limits.json`) and leaves the others free. On the free tier some models have no quota at all (`limit: 0`, at the
-  time of writing gemini-4-carbon and gemini-4-neon); the error says so and that model waits for the daily reset.
+  time of writing gemini-4-neon, gemini-4-carbon and gemini-4-argon); the error says so, and that model is held a
+  week rather than until the daily reset, since the plan, not the day, is what lacks it. After a plan change,
+  `router limits --forget gemini/<model>` releases it.
 
 Google AI Plus and Antigravity sign-ins are **not** used. Their terms forbid third-party tools, so the router
 reaches Gemini only through the API.
@@ -59,7 +61,10 @@ reaches Gemini only through the API.
   `access=subscription` (the default) uses your ChatGPT sign-in (`codex login`): work spends the plan's quota and
   has no cost in dollars. `access=api` uses `CODEX_API_KEY` (`codex login --with-api-key`), billed separately
   at list price.
-- **Models.** The CLI lists none: `model` and `models` are yours to set.
+- **Models.** The ones the account offers, read from the list the CLI keeps (`models_cache.json` in `CODEX_HOME`,
+  without the models it hides), first the one it puts first; `models` in the settings replaces the list. A request
+  without a model runs on `model` from the settings, else on that first model, and names it, so the result and the
+  log say which model did the work.
 - **`ask`.** The files are inlined in the prompt. Codex runs in an empty temporary directory, read-only, with the
   shell off, so it cannot read the repository or the machine.
 - **`delegate`.** See below.
@@ -145,8 +150,9 @@ router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run 
 | Task | Connector | Model | Effort |
 |---|---|---|---|
 | `ask`, low or medium risk | Gemini, else Codex | the connector's own (Gemini: gemini-4-hydrogen) | the higher of the kind's and the risk's |
-| `ask`, high risk | Gemini, else Codex | Gemini: gemini-4-neon; Codex: its own | as above |
-| `delegate` (kind code or agentic) | Codex | its own | the risk's: low, medium or high |
+| `ask`, high risk | Gemini, else Codex | Gemini: gemini-4-neon; Codex: gpt-5.6-terra | as above |
+| `delegate` (kind code or agentic), low or medium risk | Codex | its own | the risk's |
+| `delegate`, high risk | Codex | gpt-5.6-terra | high |
 | critical, or nothing ready | none: it refuses, and the work stays in Claude | | |
 
 The kind's effort: low for classify, extract, summarize and chat; medium for search, write, code and agentic; high

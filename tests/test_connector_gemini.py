@@ -150,8 +150,9 @@ def test_rate_limit_with_retry_info_is_kept_until_its_reset(state):
 def test_a_model_without_quota_on_the_tier_holds_that_model_only(state):
     gem, _ = connector(failure(429, "RESOURCE_EXHAUSTED", "Quota exceeded ... limit: 0, model: gemini-4-carbon"))
     result = gem.run(Request("q", model="gemini-4-carbon"))
-    assert result.error is not None and "no quota on this key's tier" in result.error.message
-    assert base.limited_until("gemini", "gemini-4-carbon") is not None and base.limited_until("gemini") is None
+    assert result.error is not None and "no quota for this model on this key's tier" in result.error.message
+    held = base.limited_until("gemini", "gemini-4-carbon")
+    assert held is not None and held - base.clock.now() > timedelta(days=6) and base.limited_until("gemini") is None
 
 
 def test_high_demand_is_tried_once_more(state):

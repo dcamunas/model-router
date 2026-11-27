@@ -34,6 +34,12 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
   configuration keys are accepted, and signed out `ask` and `delegate` end in `auth`.
 - A delegated patch never holds caches or builds (`__pycache__`, `*.pyc`, `.pytest_cache`, `node_modules`, ...),
   whether the check or the connector's own test runs left them, nor other files the check left untracked.
+- Codex lists the models the account offers from the CLI's own list (`models_cache.json`), and a request without a
+  model names the first of them, so results and logs say which model worked. `auto` sends high-risk Codex work to
+  gpt-5.6-terra.
+- A Gemini model with no quota on the key's tier (`limit: 0`) is held a week, not retried at each daily reset;
+  `router limits --forget KEY` releases one hold.
+- Tests keep away from the machine's Codex sign-in and caches too (`CODEX_HOME` per test).
 - The delegation nudge: when the five-hour or seven-day window passes `router config --delegate-at` (70% by
   default), the session context and the next prompt (a new `UserPromptSubmit` hook) ask Claude to hand delegable
   work to the connectors set up, once per ten points per window. The status line keeps the last reading of the

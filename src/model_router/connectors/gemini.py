@@ -61,7 +61,8 @@ HTTP_KINDS: dict[int, str] = {
 }
 TRANSIENT: frozenset[int] = frozenset({500, 502, 503, 504})  # tried once more after RETRY_WAIT: "high demand" passes
 RETRY_WAIT = 3.0
-NO_FREE_QUOTA = "limit: 0"  # a 429 that names a zero limit: the model has no quota at all on this key's tier
+NO_FREE_QUOTA = "limit: 0"
+NO_QUOTA_HOLD = timedelta(days=7)  # a 429 that names a zero limit: the model has no quota at all on this key's tier
 HTTP_TOO_MANY = 429
 KEY_HINT = f'set {DEFAULT_KEY_ENV} or add the key to the macOS keychain as "{DEFAULT_KEYCHAIN_SERVICE}"'
 
@@ -239,8 +240,14 @@ class GeminiConnector:
             if exc.kind != "limited":
                 raise
             # Gemini counts quotas per model: this one is spent, the others may not be
-            note = " (this model has no quota on this key's tier)" if NO_FREE_QUOTA in exc.message else ""
-            raise ConnectorError("limited", exc.message + note, until=exc.until, model=model) from None
+            if NO_FREE_QUOTA not in exc.message:
+                raise ConnectorError("limited", exc.message, until=exc.until, model=model) from None
+            # a zero limit is the plan, not a spent day: kept for a week, not retried at every daily reset
+            note = (
+                " (no quota for this model on this key's tier; held a week,"
+                f" `router limits --forget gemini/{model}` after a plan change)"
+            )
+            raise ConnectorError("limited", exc.message + note, until=clock.now() + NO_QUOTA_HOLD, model=model) from None
         return self._read(data, request, model)
 
     def _body(self, request: Request, text: str) -> dict[str, Any]:  # Any: the JSON body

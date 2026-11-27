@@ -375,6 +375,9 @@ def _cmd_project(args: argparse.Namespace) -> int:
 
 
 def _cmd_limits(args: argparse.Namespace) -> int:
+    if args.forget:
+        print(f"{args.forget}: {'released' if limits.forget(args.forget) else 'nothing held'}")
+        return 0
     if args.check is not None:
         held = [n for n in limits.active() if n != limits.ALL_MODELS and n in SHORT_TO_ID]
         names = args.check or sorted({limits.PROBE_MODEL, *held})
@@ -1053,6 +1056,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="ask now: the models named (default: haiku, for the "
         "windows, and every model held). A refused question costs nothing; an allowed one is one tiny call",
     )
+    sl.add_argument("--forget", metavar="KEY", help="release one hold, as listed (a model, or a connector's name or name/model)")
     sl.set_defaults(func=_cmd_limits)
 
     sa = sub.add_parser(
