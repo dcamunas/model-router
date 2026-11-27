@@ -26,6 +26,9 @@ class FakeConnector:
         """`steps` is a list of functions of the workdir, one per run; each returns an error or None."""
         self.steps, self.requests = list(steps), []
 
+    def available(self) -> tuple[bool, str]:
+        return True, ""
+
     def run(self, request: Request) -> Result:
         self.requests.append(request)
         error = self.steps[len(self.requests) - 1](request.workdir)
@@ -275,3 +278,15 @@ def test_the_check_runs_without_our_keys(repo, monkeypatch, capsys):
 def test_an_id_that_is_not_one_is_refused(repo, capsys, bad):
     code, _, err = run_delegate(capsys, "--diff", bad)
     assert code == 2 and "not a delegation id" in err
+
+
+def test_delegate_auto_picks_codex_with_the_risks_effort(repo, monkeypatch, capsys):
+    from model_router.paths import write_config
+
+    fake = use(monkeypatch, writes())
+    write_config(connectors={"codex": {}})
+    code, out, err = run_delegate(capsys, "auto", BRIEF, "--risk", "high", "--verify", CHECK)
+    assert code == 0 and "passed" in out and "code/high -> codex" in err
+    assert fake.requests[0].effort == "high"
+    code, _, err = run_delegate(capsys, "auto", BRIEF, "--risk", "critical", "--verify", CHECK)
+    assert code == 2 and "do it in Claude" in err

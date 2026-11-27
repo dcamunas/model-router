@@ -40,7 +40,8 @@ profiles on one machine share no decisions, measurements, limits or settings.
 Only when you set one up ([Connectors](connectors.md)), and only when you or Claude run `router ask` or
 `router delegate`. The hook sends nothing to another provider.
 
-- `router ask` sends the prompt and the files you name (whole or by line range), nothing else. Files that look like
+- `router ask` sends the prompt and the files you name (whole or by line range), nothing else. Inside the `router`
+  skill it runs without a permission prompt; `router delegate` always asks. Files that look like
   a secret (`.env`, keys, certificates, credentials) and paths outside the repository are refused first.
 - `router delegate` gives Codex a worktree: a copy of the repository at `HEAD`. Codex reads what it needs from it,
   and OpenAI receives what it reads. Do not delegate in a repository whose files must not leave your machine.

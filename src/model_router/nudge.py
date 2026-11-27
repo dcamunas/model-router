@@ -88,7 +88,7 @@ def _sentence(over: list[tuple[str, float, int | None]], ready: list[str]) -> st
     uses = "; ".join(USES.get(name, f"`router ask {name}`") for name in ready)
     return (
         f" Usage: {windows}. Hand what is delegable to the other providers now, before the limit stops this chat: "
-        f"{uses}. Keep here what needs this conversation."
+        f"{uses} (or `auto` with --kind and --risk). Keep here what needs this conversation."
     )
 
 

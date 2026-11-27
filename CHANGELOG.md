@@ -21,6 +21,10 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
 - `router config --connector NAME key=value` (`none` removes a key, `off` removes the connector).
 - `router doctor` lines per connector (`--live` makes each answer once), a connectors table in `router stats`, and
   in `router usage` the period's tokens split between the main chat, Claude subagents and connectors.
+- `router ask auto` and `router delegate auto`: the connector, model and effort picked from `--kind` and `--risk`
+  among the connectors ready now; critical work, or none ready, is refused and stays in Claude. The table is an
+  assumption until measured; `connectors.<name>.auto_models` replaces its models.
+- The `router` skill allows `router ask` without a permission prompt; `router delegate` still asks.
 - The delegation nudge: when the five-hour or seven-day window passes `router config --delegate-at` (70% by
   default), the session context and the next prompt (a new `UserPromptSubmit` hook) ask Claude to hand delegable
   work to the connectors set up, once per ten points per window. The status line keeps the last reading of the

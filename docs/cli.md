@@ -46,6 +46,10 @@ router config --models haiku,sonnet,opus --judge opus/xhigh --lean on --natives 
 # The effort no start cell goes below (low by default; medium or high raise every lower start on its own model)
 router config --min-effort medium
 
+# Let the router pick the connector, model and effort from the kind and risk (critical, or none ready: refused)
+router ask auto --kind summarize --risk low "Summarise the changes" --files CHANGELOG.md
+router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run flag"
+
 # When a window of the account passes this percent, ask Claude to hand delegable work to the connectors (70 by
 # default; off never asks)
 router config --delegate-at 60

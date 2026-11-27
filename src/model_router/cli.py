@@ -20,7 +20,22 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any  # Any: decoded JSON (records, tunings, configs)
 
-from . import agents, clock, connector_report, connectors, delegate, floors, limits, natives, nudge, projects, shared, team, usage
+from . import (
+    agents,
+    auto,
+    clock,
+    connector_report,
+    connectors,
+    delegate,
+    floors,
+    limits,
+    natives,
+    nudge,
+    projects,
+    shared,
+    team,
+    usage,
+)
 from .catalog import (
     AUTO_EFFORTS,
     MODELS,
@@ -156,11 +171,29 @@ def _print_answer(result: connector_base.Result, name: str, args: argparse.Names
     return 0
 
 
+def _auto(mode: str, kind: str | None, risk: str | None, args: argparse.Namespace) -> str:
+    """Pick the connector for `auto` from the kind and risk, set its model and effort on `args` where they are not
+    given, say the choice on stderr and return the connector's name.
+    """
+    if kind is None or risk is None:
+        raise CommandError(f"{mode} auto needs --kind and --risk: the router picks the connector, model and effort from them")
+    try:
+        choice = auto.choose(mode, kind, risk)
+    except auto.ChoiceError as exc:
+        raise CommandError(str(exc)) from exc
+    args.model = args.model or choice.model
+    args.effort = args.effort or choice.effort
+    print(f"router: auto: {choice.reason}", file=sys.stderr)
+    return choice.name
+
+
 def _cmd_ask(args: argparse.Namespace) -> int:
     prompt = _prompt_text(args.prompt, "prompt")
     here = _here()
     files = _ask_files(args, Path(here) if here else Path.cwd())
     schema = _ask_schema(args.schema)
+    if args.connector == "auto":
+        args.connector = _auto("ask", args.kind, args.risk, args)
     connector = _connector_for(args.connector, "ask")
     request = Request(
         prompt,
@@ -196,8 +229,10 @@ def _delegate_action(args: argparse.Namespace, repo: str) -> int | None:
 
 def _delegate_run(args: argparse.Namespace, repo: str) -> int:
     words = list(args.words)
-    name = words.pop(0) if words and words[0] in connectors.names() else delegate.DEFAULT_CONNECTOR
+    name = words.pop(0) if words and words[0] in (*connectors.names(), "auto") else delegate.DEFAULT_CONNECTOR
     brief = _prompt_text(words[0] if words else None, "brief")
+    if name == "auto":
+        name = _auto("delegate", args.kind, args.risk, args)
     done = delegate.start(
         repo,
         brief,
@@ -1081,7 +1116,11 @@ def build_parser() -> argparse.ArgumentParser:
     sst.set_defaults(func=_cmd_statusline)
 
     sk = sub.add_parser("ask", help="ask a model of another provider one question about some files")
-    sk.add_argument("connector", choices=connectors.names())
+    sk.add_argument(
+        "connector", choices=[*connectors.names(), "auto"], help="a connector, or auto: picked from --kind and --risk"
+    )
+    sk.add_argument("--kind", "-k", choices=KINDS, help="with auto: the task's kind")
+    sk.add_argument("--risk", "-r", choices=RISKS, help="with auto: how bad a wrong answer is")
     sk.add_argument("prompt", nargs="?", help="the question; - or nothing reads stdin")
     sk.add_argument("--files", nargs="+", metavar="REF", help="files to send: path, path:10 or path:10-80")
     sk.add_argument("--schema", metavar="FILE", help="JSON schema file the answer must validate against")
@@ -1096,10 +1135,16 @@ def build_parser() -> argparse.ArgumentParser:
         "delegate",
         help="hand a whole coding task to another provider in a disposable worktree; nothing reaches your branch until --apply",
     )
-    sdl.add_argument("words", nargs="*", metavar="[CONNECTOR] [BRIEF|-]", help="connector (default codex) and the brief")
+    sdl.add_argument(
+        "words",
+        nargs="*",
+        metavar="[CONNECTOR|auto] [BRIEF|-]",
+        help="connector (default codex; auto picks from --kind and --risk) and the brief",
+    )
     sdl.add_argument("--verify", metavar="CMD", help="the check the router runs in the worktree")
     sdl.add_argument("--no-verify", action="store_true", help="go without a check")
     sdl.add_argument("--risk", choices=delegate.RISKS)
+    sdl.add_argument("--kind", choices=sorted(auto.DELEGATED_KINDS), default="code", help="with auto: the task's kind")
     sdl.add_argument("--allow-critical", action="store_true")
     sdl.add_argument("--model", "-m")
     sdl.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))

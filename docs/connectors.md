@@ -126,6 +126,33 @@ Gemini costs come from a table copied from the provider's pricing page on 27/11/
 not in `prices`, has **no cost**: the router shows none rather than a guess. Work on a subscription has no cost
 either; it spends the plan's quota, which `router stats` counts in runs.
 
+## Let the router pick: `auto`
+
+`auto` in place of a connector's name picks the connector, its model and the effort from the task's kind and risk,
+among the connectors ready now: set up, available (installed, signed in or with its key) and not over their quota.
+
+```bash
+router ask auto --kind analysis --risk high "Is this retry loop safe?" --files src/retry.py
+router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run flag to the export command"
+```
+
+| Task | Connector | Model | Effort |
+|---|---|---|---|
+| `ask`, low or medium risk | Gemini, else Codex | the connector's own (Gemini: gemini-4-hydrogen) | the higher of the kind's and the risk's |
+| `ask`, high risk | Gemini, else Codex | Gemini: gemini-4-neon; Codex: its own | as above |
+| `delegate` (kind code or agentic) | Codex | its own | the risk's: low, medium or high |
+| critical, or nothing ready | none: it refuses, and the work stays in Claude | | |
+
+The kind's effort: low for classify, extract, summarize and chat; medium for search, write, code and agentic; high
+for review and analysis. A `--model` or `--effort` you pass wins over the table. The choice is said on stderr
+(`router: auto: analysis/high -> gemini/gemini-4-neon, effort high`). `connectors.<name>.auto_models` in config.json,
+`{"low": "...", "medium": "...", "high": "..."}`, replaces the table's models for that connector.
+
+The table is an assumption, like the Claude start table, until real runs correct it; it has not been measured yet.
+
+Inside the `router` skill, `router ask` runs without a permission prompt (the skill's `allowed-tools`); `router
+delegate` always asks, since Codex sees the whole worktree.
+
 ## Before the limit: the nudge
 
 A connector saves Claude quota only while there is quota left. The status line command keeps the last reading of the

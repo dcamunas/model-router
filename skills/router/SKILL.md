@@ -1,6 +1,7 @@
 ---
 name: router
 description: Check and relaunch subagent work by risk with the model router (`router` on the command line). The hook already picks model and effort on its own; use this skill when the user says "use the router", "verify this", "make it cheap but verified", or when a subtask is high or critical risk and a second subagent has to check it.
+allowed-tools: Bash(router ask:*)
 ---
 
 # The model router inside Claude Code
@@ -121,6 +122,13 @@ stops too.
   worktree from HEAD, the router runs the check and gives one retry with its log. Then read
   `--diff ID`; `--apply ID` puts the change in the working tree, never in a commit; `--discard ID`
   drops it.
+
+Let the router pick: `auto` in place of the connector's name chooses the connector, its model and the effort
+from the kind and risk you declare, among the connectors ready now (set up, signed in, not over their quota):
+`router ask auto --kind summarize --risk low "<question>" --files ...`, or
+`router delegate auto --risk medium --verify "<test command>" "<brief>"`. It says its choice on stderr. When no
+connector is ready, or the risk is critical, it refuses: do the work here. `router ask` runs without asking
+permission; `router delegate` always asks, since Codex sees the whole repository.
 
 Do it yourself, or with a Claude subagent, when the task needs this conversation, has no check that
 proves it, touches secrets or production, or is `critical` (refused without `--allow-critical`).

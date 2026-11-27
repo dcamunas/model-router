@@ -412,7 +412,10 @@ def _connectors_context() -> str:
     held = limits.active()
     uses = "; ".join(CONNECTOR_USES.get(name, f"`router ask {name}`") for name in names)
     over = "; ".join(f"{name} is over its quota until {held[name].when()}" for name in names if name in held)
-    return f" Other providers, on request only: {uses} (the `router` skill says when)." + (f" {over}." if over else "")
+    return (
+        f" Other providers, on request only: {uses}; `auto` in place of the name picks connector, model and effort from "
+        f"--kind and --risk (the `router` skill says when)."
+    ) + (f" {over}." if over else "")
 
 
 def _limits_context() -> str:
