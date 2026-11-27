@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any  # Any: decoded JSON (records, tunings, configs)
 
-from . import agents, clock, floors, limits, natives, projects, shared, team, usage
+from . import agents, clock, connectors, delegate, floors, limits, natives, projects, shared, team, usage
 from .catalog import (
     AUTO_EFFORTS,
     MODELS,
@@ -37,6 +37,8 @@ from .catalog import (
 )
 from .classify import Classification, classify_rules
 from .cli_client import CliClient, ClientUnavailableError, Completion
+from .connectors import base as connector_base
+from .connectors.base import ConnectorError, Request
 from .fmt import money, table
 from .hook import start_in_force
 from .paths import (
@@ -93,6 +95,137 @@ def _prompt_from(args: argparse.Namespace) -> str:
     if not sys.stdin.isatty():
         return sys.stdin.read()
     raise CommandError("no task given: pass it as an argument, with --file or on stdin")
+
+
+def _prompt_text(given: str | None, what: str) -> str:
+    """Return `given`, or stdin for `-` or when it is missing and stdin is not a terminal."""
+    if given and given != "-":
+        return given
+    text = "" if sys.stdin.isatty() else sys.stdin.read()
+    if not text.strip():
+        raise CommandError(f"no {what} given: pass it as an argument or on stdin")
+    return text
+
+
+def _connector_for(name: str, capability: str) -> connector_base.Connector:
+    """Return connector `name`, refusing one that lacks `capability` or whose quota is spent."""
+    try:
+        connector = connectors.get(name)
+    except ConnectorError as exc:
+        raise CommandError(exc.message) from exc
+    if capability not in connector.capabilities:
+        raise CommandError(f"{name} cannot {capability}")
+    until = connector_base.limited_until(name)
+    if until is not None:
+        raise CommandError(f"{name} is over its quota until {clock.local(until)}")
+    return connector
+
+
+def _ask_files(args: argparse.Namespace, root: Path) -> tuple[connector_base.FileRef, ...]:
+    try:
+        return tuple(connector_base.parse_file_ref(ref, root) for ref in args.files or [])
+    except ConnectorError as exc:
+        raise CommandError(exc.message) from exc
+
+
+def _ask_schema(path: str | None) -> dict[str, Any] | None:
+    if not path:
+        return None
+    try:
+        schema = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise CommandError(f"cannot read the schema {path}: {exc}") from exc
+    if not isinstance(schema, dict):
+        raise CommandError(f"the schema {path} is not a JSON object")
+    return schema
+
+
+def _print_answer(result: connector_base.Result, name: str, args: argparse.Namespace) -> int:
+    """Print what `router ask` answered and return its exit code."""
+    if args.json:
+        print(json.dumps(result.to_dict(), ensure_ascii=False))
+    if result.error is not None:
+        print(f"router: {name} failed ({result.error.kind}): {result.error.message}", file=sys.stderr)
+        return CANNOT_RUN if result.error.kind in ("invalid", "unavailable", "auth") else 1
+    if not args.json:
+        print(
+            json.dumps(result.parsed, indent=2, ensure_ascii=False) if args.schema and result.parsed is not None else result.text
+        )
+    cost = f"${result.cost_usd:.4f}" if result.cost_usd is not None else "subscription"
+    print(f"router: {name}/{result.model} · {result.usage.total} tokens · {cost} · {result.seconds:.1f}s", file=sys.stderr)
+    return 0
+
+
+def _cmd_ask(args: argparse.Namespace) -> int:
+    prompt = _prompt_text(args.prompt, "prompt")
+    here = _here()
+    files = _ask_files(args, Path(here) if here else Path.cwd())
+    schema = _ask_schema(args.schema)
+    connector = _connector_for(args.connector, "ask")
+    request = Request(
+        prompt,
+        mode="ask",
+        system=args.system,
+        files=files,
+        root=Path(here) if here else Path.cwd(),
+        schema=schema,
+        model=args.model,
+        effort=args.effort,
+        timeout=args.timeout or connector_base.DEFAULT_TIMEOUT,
+    )
+    result = connector.run(request)
+    connector_base.record(result, request, access=connector.access, project=here)
+    return _print_answer(result, args.connector, args)
+
+
+def _delegate_action(args: argparse.Namespace, repo: str) -> int | None:
+    """Run the `--list`, `--diff`, `--apply` or `--discard` action asked for, or return None when there is none."""
+    if args.list:
+        print(delegate.listing(repo))
+    elif args.diff:
+        print(delegate.diff(repo, args.diff))
+    elif args.apply:
+        print(delegate.apply(repo, args.apply, force=args.force) or "applied; no change shows in the working tree")
+    elif args.discard:
+        delegate.discard(repo, args.discard)
+        print(f"delegation {args.discard} discarded")
+    else:
+        return None
+    return 0
+
+
+def _delegate_run(args: argparse.Namespace, repo: str) -> int:
+    words = list(args.words)
+    name = words.pop(0) if words and words[0] in connectors.names() else delegate.DEFAULT_CONNECTOR
+    brief = _prompt_text(words[0] if words else None, "brief")
+    done = delegate.start(
+        repo,
+        brief,
+        name=name,
+        verify=args.verify,
+        no_verify=args.no_verify,
+        risk=args.risk,
+        allow_critical=args.allow_critical,
+        model=args.model,
+        effort=args.effort,
+        timeout=args.timeout,
+        verify_timeout=args.verify_timeout,
+    )
+    for warning in done.warnings:
+        print(f"router: {warning}", file=sys.stderr)
+    print(json.dumps(done.meta, ensure_ascii=False) if args.json else delegate.render(done))
+    return 0 if done.status in delegate.APPLIABLE else 1
+
+
+def _cmd_delegate(args: argparse.Namespace) -> int:
+    repo = _here()
+    if repo is None:
+        raise CommandError("router delegate runs inside a git repository")
+    try:
+        acted = _delegate_action(args, repo)
+        return acted if acted is not None else _delegate_run(args, repo)
+    except delegate.DelegateError as exc:
+        raise CommandError(str(exc)) from exc
 
 
 def _task_from(args: argparse.Namespace, prompt: str) -> tuple[Task, Classification | None]:
@@ -883,6 +1016,40 @@ def build_parser() -> argparse.ArgumentParser:
         "the JSON Claude Code sends on stdin; keeps a sample of each change",
     )
     sst.set_defaults(func=_cmd_statusline)
+
+    sk = sub.add_parser("ask", help="ask a model of another provider one question about some files")
+    sk.add_argument("connector", choices=connectors.names())
+    sk.add_argument("prompt", nargs="?", help="the question; - or nothing reads stdin")
+    sk.add_argument("--files", nargs="+", metavar="REF", help="files to send: path, path:10 or path:10-80")
+    sk.add_argument("--schema", metavar="FILE", help="JSON schema file the answer must validate against")
+    sk.add_argument("--model", "-m")
+    sk.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
+    sk.add_argument("--system", help="system prompt")
+    sk.add_argument("--timeout", type=float, metavar="SECONDS")
+    sk.add_argument("--json", action="store_true", help="the whole result as JSON")
+    sk.set_defaults(func=_cmd_ask)
+
+    sdl = sub.add_parser(
+        "delegate",
+        help="hand a whole coding task to another provider in a disposable worktree; nothing reaches your branch until --apply",
+    )
+    sdl.add_argument("words", nargs="*", metavar="[CONNECTOR] [BRIEF|-]", help="connector (default codex) and the brief")
+    sdl.add_argument("--verify", metavar="CMD", help="the check the router runs in the worktree")
+    sdl.add_argument("--no-verify", action="store_true", help="go without a check")
+    sdl.add_argument("--risk", choices=delegate.RISKS)
+    sdl.add_argument("--allow-critical", action="store_true")
+    sdl.add_argument("--model", "-m")
+    sdl.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
+    sdl.add_argument("--timeout", type=float, metavar="SECONDS")
+    sdl.add_argument("--verify-timeout", type=float, default=delegate.DEFAULT_VERIFY_TIMEOUT, metavar="SECONDS")
+    sdl.add_argument("--json", action="store_true", help="the delegation's meta as JSON")
+    acts = sdl.add_mutually_exclusive_group()
+    acts.add_argument("--list", action="store_true", help="this repository's delegations")
+    acts.add_argument("--diff", metavar="ID", help="print a delegation's patch")
+    acts.add_argument("--apply", metavar="ID", help="apply a delegation to the working tree (never commits)")
+    acts.add_argument("--discard", metavar="ID", help="drop a delegation and its worktree")
+    sdl.add_argument("--force", action="store_true", help="with --apply: also a delegation whose check failed")
+    sdl.set_defaults(func=_cmd_delegate)
 
     return p
 
