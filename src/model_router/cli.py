@@ -1180,7 +1180,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     `router doctor` failed, CANNOT_RUN when the command could not run, said in one line on stderr instead of a
     traceback.
     """
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        # argparse fills `delegate`'s words before the options only: the brief after `--verify CMD` comes back here
+        if args.cmd != "delegate" or any(word.startswith("-") for word in extra):
+            parser.error(f"unrecognized arguments: {' '.join(extra)}")
+        args.words = [*args.words, *extra]
     try:
         return int(args.func(args) or 0)
     except UnknownModelError as exc:

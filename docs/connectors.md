@@ -189,15 +189,19 @@ router config --delegate-at off    # never ask
 - A connector's spent quota is kept in `limits.json` under its own name, apart from the Claude models' limits, and
   the session context names it as over its quota. The router refuses a call to it until the reset.
 
-## Not verified yet
+## Verified, and not yet
 
-Written from the CLI's documentation, not yet run against a live Codex:
+Checked on 28/11/2026 against `codex-cli 0.172.0` signed out, and against Codex's configuration reference:
 
-- the `approval_policy` setting passed to `codex exec`;
-- the `model_reasoning_effort` key and its values;
-- the `sandbox_workspace_write.network_access` key that keeps a delegated task off the network;
+- `approval_policy="never"`, `model_reasoning_effort` and `sandbox_workspace_write.network_access=false` are
+  accepted: the CLI validates its configuration (an unknown value stops it with "unknown variant") and these runs
+  reached the API, stopped there only by the missing sign-in;
+- signed out, `ask` and `delegate` end in `auth`, `router doctor` says how to sign in, and `auto` skips Codex.
+
+Not verified until a signed-in run:
+
 - the wording of Codex's usage-limit message, which decides when a failure counts as `limited`;
-- whether reasoning tokens are counted in the output tokens it reports.
+- whether reasoning tokens are counted in the output tokens it reports;
+- a whole delegated task: the change, the check, the retry and `--apply`.
 
-If a key is wrong, `router doctor --live` and a first small `ask` show it. Calibrate on your machine before relying
-on `delegate`.
+Gemini was checked live on a free key on the same day: see the CHANGELOG for what the first runs changed.

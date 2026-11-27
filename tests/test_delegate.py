@@ -290,3 +290,11 @@ def test_delegate_auto_picks_codex_with_the_risks_effort(repo, monkeypatch, caps
     assert fake.requests[0].effort == "high"
     code, _, err = run_delegate(capsys, "auto", BRIEF, "--risk", "critical", "--verify", CHECK)
     assert code == 2 and "do it in Claude" in err
+
+
+def test_the_brief_may_come_after_the_options(repo, monkeypatch, capsys):
+    use(monkeypatch, writes())
+    code, out, _ = run_delegate(capsys, "codex", "--verify", CHECK, BRIEF)
+    assert code == 0 and "passed" in out
+    with pytest.raises(SystemExit):
+        main(["delegate", "codex", "--verify", CHECK, BRIEF, "--nope"])
