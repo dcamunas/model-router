@@ -106,6 +106,27 @@ the design is yours and it touches production, money, customers or deletions:
 3. If it fails, fix the design and repeat once; if it fails again, tell the user before running
    anything.
 
+## Other providers
+
+Only when the session context names them (they are set up in config.json), and only through the
+command line: the Agent tool runs Claude models alone. What they save is your quota and this chat's
+context, so use them **before** a usage limit, not after: with the account's limit spent this chat
+stops too.
+
+- `router ask gemini "<question>" --files src/a.py:10-80 [--schema f.json]`: a question about files
+  you name (extract, summarise, classify, a second opinion on a design). Only those files leave the
+  machine; secrets and paths outside the repository are refused. The answer comes back clipped.
+- `router delegate codex --verify "<test command>" "<brief>"`: a whole coding task that is fully
+  defined and has a check that proves it (tests, a type check, a build). Codex works in a disposable
+  worktree from HEAD, the router runs the check and gives one retry with its log. Then read
+  `--diff ID`; `--apply ID` puts the change in the working tree, never in a commit; `--discard ID`
+  drops it.
+
+Do it yourself, or with a Claude subagent, when the task needs this conversation, has no check that
+proves it, touches secrets or production, or is `critical` (refused without `--allow-critical`).
+After two failed checks on the same task, do not relaunch it a third time: rethink the plan or the
+brief, which is where it is usually wrong.
+
 ## Rules
 
 - A test beats any judge. If there are tests, the verdict is "they pass or they don't".

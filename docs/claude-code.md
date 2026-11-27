@@ -252,7 +252,8 @@ router config --natives off  # stop writing the native settings below into setti
 
 ## What else the plugin does
 
-`SessionStart` tells Claude the hook exists and what to declare, and writes once into the profile's
+`SessionStart` tells Claude the hook exists and what to declare (plus one sentence on the other providers when
+config.json sets any up, and which of them are over their quota: see [connectors.md](connectors.md)), and writes once into the profile's
 `settings.json` the keys that are missing there: `autoCompactWindow: 400000` and the status line. It leaves the model
 of a subagent nobody gave one to Claude Code: such a subagent, like the subsession `/code-review` runs in, takes the
 chat's model. The record of what it set is `~/.claude/model-router/natives.json`. The skill `router` covers what a

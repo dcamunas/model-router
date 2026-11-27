@@ -1,7 +1,9 @@
 import json
 import subprocess
 import sys
+from datetime import timedelta
 
+from model_router import clock, limits
 from model_router.hook import PLUGIN_AGENT, decide, handle
 from model_router.paths import write_config
 
@@ -58,6 +60,19 @@ def test_session_start_adds_context_and_other_events_are_silent():
     assert "Model router active" in context and "two or three steps" in context and len(context) < 1600
     assert handle({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}}) is None
     assert handle({"hook_event_name": "PostToolUse", "tool_name": "Agent"}) is None
+
+
+def test_session_context_names_connectors_only_when_they_are_set_up(state):
+    def context() -> str:
+        return routed({"hook_event_name": "SessionStart", "source": "startup"})["hookSpecificOutput"]["additionalContext"]
+
+    assert "Other providers" not in context() and "router delegate" not in context()
+    write_config(connectors={"codex": {"command": "codex"}})
+    assert "router delegate codex" in context() and "router ask gemini" not in context()
+    until = clock.now() + timedelta(hours=3)
+    limits.record_failure("codex", limits.Probe("rejected", until=until, window="codex"))
+    text = context()
+    assert "codex is over its quota until" in text and "Usage limits" not in text
 
 
 def test_entry_point_never_fails_on_garbage(tmp_path, monkeypatch):

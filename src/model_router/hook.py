@@ -52,7 +52,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any  # Any: hook events and log records are decoded JSON
 
-from . import clock, floors, limits, natives
+from . import clock, connectors, floors, limits, natives
 from .agents import unpinned
 from .catalog import MODELS, SHORT_TO_ID, Cell, lattice, parse_cell, spec_for, worker_cell
 from .classify import classify_rules, read_only
@@ -349,7 +349,7 @@ def _session_start(event: dict[str, Any]) -> dict[str, Any]:
     """
     with contextlib.suppress(OSError):
         finalize_subagents(home() / SUBAGENT_LOG)  # the last session's subagents, now that their transcripts settled
-    context = SESSION_CONTEXT + _limits_context()
+    context = SESSION_CONTEXT + _limits_context() + _connectors_context()
     out: dict[str, Any] = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
     raised = _tune(event)
     _share(event)
@@ -374,9 +374,29 @@ def _natives() -> list[str]:
     return [notice] if notice else []
 
 
+CONNECTOR_USES = {
+    "gemini": "`router ask gemini` answers a question about files you name",
+    "codex": "`router delegate codex --verify CMD` does a whole coding task in a disposable worktree, checked by CMD",
+}
+
+
+def _connectors_context() -> str:
+    """Return a sentence on the other providers config.json sets up and the ones over their quota, or nothing.
+
+    Nothing at all when none is set up, so a session without connectors pays no context for them.
+    """
+    names = connectors.configured()
+    if not names:
+        return ""
+    held = limits.active()
+    uses = "; ".join(CONNECTOR_USES.get(name, f"`router ask {name}`") for name in names)
+    over = "; ".join(f"{name} is over its quota until {held[name].when()}" for name in names if name in held)
+    return f" Other providers, on request only: {uses} (the `router` skill says when)." + (f" {over}." if over else "")
+
+
 def _limits_context() -> str:
     """Return a sentence for the session context on the models the account cannot use now, or nothing."""
-    held = limits.active()
+    held = {name: limit for name, limit in limits.active().items() if name not in connectors.FACTORIES}
     if not held:
         return ""
     if limits.ALL_MODELS in held:
