@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any  # Any: status line input, transcript entries and state files are decoded JSON
 
 from . import clock, limits
-from .catalog import MODELS, SHORT_TO_ID, Usage, configured_models, cost_usd
+from .catalog import MODELS, SHORT_TO_ID, Usage, configured_models, cost_usd, spec_for
 from .paths import append_jsonl, home, locked, read_json, read_jsonl, replace_file
 
 USAGE_LOG = "usage.jsonl"  # the status line's samples of the windows and the context
@@ -294,8 +294,9 @@ def model_id(name: str) -> str | None:
     """Return the catalogue id of a model name as transcripts write it ('claude-opus-5-5', with a suffix such as
     '[1m]' or a date), or None when it names no catalogued model.
     """
-    if name in MODELS:
-        return name
+    base = name.split("[")[0]
+    if spec_for(base) is not None:
+        return base  # a prior model keeps its own id, so it is priced at its own rates
     return next((mid for mid, spec in MODELS.items() if spec.short in name.lower()), None)
 
 

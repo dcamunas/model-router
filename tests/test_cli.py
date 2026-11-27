@@ -84,7 +84,7 @@ def test_doctor_shows_the_effort_of_the_chat_model_whatever_its_version(tmp_path
         json.dumps(
             {
                 "model": "fable",
-                "modelSettings": {"claude-fable-5-1": {"effortLevel": "low"}},
+                "modelSettings": {"claude-fable-5-2": {"effortLevel": "low"}},
             }
         )
     )

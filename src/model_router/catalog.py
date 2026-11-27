@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from . import limits
 from .paths import read_config
 
-PRICES_AS_OF = "2026-10-06"
+PRICES_AS_OF = "2026-11-03"
 
 EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
 # The efforts the router chooses on its own. `max` is left out: it costs far more output than `xhigh` for little more
@@ -83,11 +83,16 @@ MODELS: dict[str, ModelSpec] = {
         long_prompt_from=100_000,
         long_prompt_mult=5.0,
     ),
-    "claude-sonnet-5-5": ModelSpec("claude-sonnet-5-5", "sonnet", 1, 2.00, 10.00, 0.20, 2.50, "high"),
+    "claude-sonnet-5-5": ModelSpec("claude-sonnet-5-5", "sonnet", 1, 2.00, 10.00, 0.10, 2.50, "high"),
     "claude-opus-5-5": ModelSpec("claude-opus-5-5", "opus", 2, 4.00, 20.00, 0.20, 5.00, "medium"),
-    "claude-fable-5-1": ModelSpec("claude-fable-5-1", "fable", 3, 10.00, 50.00, 0.25, 12.50, "high"),
+    "claude-fable-5-2": ModelSpec("claude-fable-5-2", "fable", 3, 8.00, 40.00, 0.20, 10.00, "high"),
 }
 SHORT_TO_ID: dict[str, str] = {spec.short: spec.id for spec in MODELS.values()}
+# Models a newer version replaced. Transcripts and logs still name them, so they are priced at their own rates and
+# stand for the current model of the same name everywhere else; the router never routes to them.
+PRIOR_MODELS: dict[str, ModelSpec] = {
+    "claude-fable-5-1": ModelSpec("claude-fable-5-1", "fable", 3, 10.00, 50.00, 0.25, 12.50, "high"),
+}
 
 
 class UnknownModelError(ValueError):
@@ -133,7 +138,9 @@ def cost_usd(model_id: str, usage: Usage) -> float:
     """Return the list-price cost in USD of `usage` on `model_id`, with the long-prompt multiplier applied
     when the prompt (input plus cache tokens) exceeds the model's threshold.
     """
-    spec = MODELS[model_id]
+    spec = spec_for(model_id)
+    if spec is None:
+        raise KeyError(model_id)
     prompt_tokens = usage.input_tokens + usage.cache_read_tokens + usage.cache_write_tokens
     mult = spec.long_prompt_mult if spec.long_prompt_from and prompt_tokens > spec.long_prompt_from else 1.0
     raw = (
@@ -143,6 +150,11 @@ def cost_usd(model_id: str, usage: Usage) -> float:
         + usage.cache_write_tokens * spec.cache_write
     )
     return mult * raw / 1_000_000
+
+
+def spec_for(model_id: str) -> ModelSpec | None:
+    """Return the spec of a current or prior model id, or None when the catalogue does not know it."""
+    return MODELS.get(model_id) or PRIOR_MODELS.get(model_id)
 
 
 def resolve_model(name: str) -> str:
@@ -155,6 +167,8 @@ def resolve_model(name: str) -> str:
         return name
     if name in SHORT_TO_ID:
         return SHORT_TO_ID[name]
+    if name in PRIOR_MODELS:  # a replaced model stands for the current one of its name
+        return SHORT_TO_ID[PRIOR_MODELS[name].short]
     raise UnknownModelError(name)
 
 

@@ -7,7 +7,11 @@ def test_prices_match_catalogue_rates():
     one_million_in = Usage(input_tokens=1_000_000)
     assert cost_usd("claude-sonnet-5-5", one_million_in) == 2.00
     assert cost_usd("claude-opus-5-5", Usage(output_tokens=1_000_000)) == 20.00
-    assert cost_usd("claude-fable-5-1", Usage(input_tokens=100_000, output_tokens=10_000)) == 1.0 + 0.5
+    assert cost_usd("claude-fable-5-2", Usage(input_tokens=100_000, output_tokens=10_000)) == pytest.approx(1.2)
+    assert cost_usd("claude-fable-5-1", Usage(input_tokens=100_000, output_tokens=10_000)) == pytest.approx(
+        1.5
+    )  # prior model, own rates
+    assert parse_cell("claude-fable-5-1/low").label == "fable/low"  # stands for the current Fable
 
 
 def test_cache_tokens_are_priced_separately():
@@ -25,7 +29,7 @@ def test_haiku_long_prompts_bill_five_times():
 def test_parse_cell_accepts_short_names_ids_and_the_default_effort():
     assert parse_cell("opus/medium") == Cell("claude-opus-5-5", "medium")
     assert parse_cell("sonnet").effort == MODELS["claude-sonnet-5-5"].default_effort
-    assert parse_cell("claude-fable-5-1/low").claude_code() == {"model": "fable", "effort": "low"}
+    assert parse_cell("claude-fable-5-2/low").claude_code() == {"model": "fable", "effort": "low"}
 
 
 def test_lattice_is_sorted_by_expected_cost():

@@ -40,7 +40,9 @@ A test, when there is one, always comes first and is final when it fails.
   (`kind: review, risk: high`; also `tipo:` and `riesgo: alto`). A value ends the line or is followed
   by a comma or a full stop, and material pasted below the head never counts. A kind written by another
   of its names counts too: `research` is `search`, `writing` is `write`, `summary` is `summarize`,
-  `extraction` is `extract`, `classification` is `classify` (`classify.KIND_ALIASES`).
+  `extraction` is `extract`, `classification` is `classify`. An operation counts as the kind that does that work:
+  `debug`, `refactor` and `test` are `code`, `security` is `review`, `architecture` and `design` are `analysis`,
+  `documentation` is `write`, `file_ops` is `search` (`classify.KIND_ALIASES`).
 - Otherwise rules infer them; the rules know English and Spanish prompts. A keyword that follows a
   negation in its clause ("do not run tests", "sin código", "never migrate") does not name the kind: the
   text says what the task is not, and the rule moves on to the next keyword.
@@ -115,7 +117,7 @@ formats ignored and facts invented. A model does not see its own blind spots in 
 Read these before you believe a number. The only measured ones are, in Claude Code, what each subagent
 spent and how often a start was relaunched.
 
-- **Prices** in `catalog.py`, Anthropic API as of 2026-10-06. Measurements price the real `usage`.
+- **Prices** in `catalog.py`, Anthropic API as of 2026-11-03. Measurements price the real `usage`.
 - **`EFFORT_OUTPUT_MULT`**: output tokens per effort relative to `high` (0.5 / 0.75 / 1 / 1.6 / 2.5).
 - **`CAPABILITY_TIER` + `CAPABILITY_EFFORT`**: capability 0-1 per cell. Haiku 0.40, Sonnet 0.60, Opus 0.75,
   Fable 0.90; effort adds between −0.06 and +0.05. An opinion, not a measurement: it orders the steps up.

@@ -89,7 +89,7 @@ def test_repeated_runs_advise_one_step_up_and_price_the_new_model():
             )
     advice = agents.advise(flaky, REPO, cells=lattice())[0]
     assert advice.action == "raise" and advice.repeated == 2 and advice.to is not None
-    assert advice.to.model == "claude-fable-5-1" and advice.saving is not None and advice.saving < 0  # costs more
+    assert advice.to.model == "claude-fable-5-2" and advice.saving is not None and advice.saving < 0  # costs more
 
 
 def test_between_measuring_and_lowering_the_advice_is_to_keep():

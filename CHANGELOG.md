@@ -2,6 +2,21 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [0.29.0] - 2026-11-27
+
+### Added
+
+- A kind can be declared by the operation it names: `debug`, `refactor` and `test` are `code`, `security` is
+  `review`, `architecture` and `design` are `analysis`, `documentation` is `write` and `file_ops` is `search`
+  (and their Spanish forms). They run on the start cells of the kind that does that work.
+
+### Fixed
+
+- Fable 5.2 (`claude-fable-5-2`) is the catalogue's Fable, at $8 / $40 per million tokens and $0.20 for cache
+  reads. Subagents served by it were measured without a cost and their relaunches went uncounted. Fable 5.1 stays
+  known as a prior model: older transcripts are priced at its own rates and stand for Fable elsewhere.
+- Sonnet 5.5 cache reads are priced at $0.10 per million tokens, not $0.20. Prices as of 2026-11-03.
+
 ## [0.28.0] - 2026-11-21
 
 ### Added

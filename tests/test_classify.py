@@ -1,4 +1,4 @@
-from model_router.classify import classify_rules
+from model_router.classify import classify_rules, declared
 
 
 def test_rules_place_common_spanish_and_english_prompts():
@@ -107,3 +107,19 @@ def test_a_keyword_after_a_negation_does_not_name_the_kind():
     assert classify_rules("Never migrate the pipeline; just describe it").kind != "agentic"
     assert classify_rules("Run the tests and fix what fails").kind == "code"  # no negation: the rule still fires
     assert classify_rules("No hay prisa. Implementa la función").kind == "code"  # a negation in another clause
+
+
+def test_operation_aliases_map_to_their_kind():
+    cases = {
+        "debug": "code",
+        "refactor": "code",
+        "test": "code",
+        "security": "review",
+        "architecture": "analysis",
+        "design": "analysis",
+        "diseño": "analysis",
+        "documentation": "write",
+        "file_ops": "search",
+    }
+    for alias, kind in cases.items():
+        assert declared(f"kind: {alias}, risk: low\nwhatever")[0] == kind, alias

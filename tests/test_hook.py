@@ -97,7 +97,7 @@ def test_main_model_reads_last_non_sidechain_assistant_entry(tmp_path):
         tmp_path,
         {"type": "user", "message": {"role": "user", "content": "hello"}},
         {"type": "assistant", "message": {"model": "claude-opus-5-5", "role": "assistant"}},
-        {"type": "assistant", "isSidechain": True, "message": {"model": "claude-fable-5-1"}},
+        {"type": "assistant", "isSidechain": True, "message": {"model": "claude-fable-5-2"}},
     )
     assert main_model(path) == "opus"
     assert main_model(str(tmp_path / "missing.jsonl")) is None

@@ -58,17 +58,17 @@ sleep {sleep}
 
 def test_a_real_probe_reads_the_exact_reset_and_runs_as_the_router_s_own_session(home, tmp_path):
     fake = _fake_claude(tmp_path, '{"type": "system"}\n' + REJECTED)
-    probe = limits.probe("claude-fable-5-1", binary=fake)
+    probe = limits.probe("claude-fable-5-2", binary=fake)
     assert probe.status == "rejected" and probe.until == RESET and probe.window == "seven_day_overage_included"
     call = (tmp_path / "claude.calls").read_text()
-    assert "--model claude-fable-5-1" in call and "stream-json" in call and "CHILD=1" in call
+    assert "--model claude-fable-5-2" in call and "stream-json" in call and "CHILD=1" in call
 
 
 def test_a_probe_cut_by_its_timeout_keeps_the_event_already_printed(home, tmp_path):
     fake = _fake_claude(tmp_path, REJECTED, sleep=5)  # the CLI goes on retrying after the event
-    probe = limits.probe("claude-fable-5-1", binary=fake, timeout=1)
+    probe = limits.probe("claude-fable-5-2", binary=fake, timeout=1)
     assert probe.status == "rejected" and probe.until == RESET
-    assert limits.probe("claude-fable-5-1", binary=str(tmp_path / "missing")).status == "unknown"
+    assert limits.probe("claude-fable-5-2", binary=str(tmp_path / "missing")).status == "unknown"
 
 
 def test_events_a_refusal_wins_and_the_windows_come_along():
@@ -81,11 +81,11 @@ def test_events_a_refusal_wins_and_the_windows_come_along():
 def test_a_limit_holds_until_the_exact_reset_and_no_longer(home, monkeypatch):
     limit = limits.record_failure("fable", limits.parse_events(REJECTED))
     assert limit is not None and limit.until == RESET and "fable" in limits.active()
-    assert "claude-fable-5-1" not in available_models() and "claude-fable-5-1" in configured_models()
+    assert "claude-fable-5-2" not in available_models() and "claude-fable-5-2" in configured_models()
     monkeypatch.setattr(clock, "now", lambda: RESET - timedelta(seconds=1))
     assert "fable" in limits.active()
     monkeypatch.setattr(clock, "now", lambda: RESET)
-    assert limits.active() == {} and "claude-fable-5-1" in available_models()
+    assert limits.active() == {} and "claude-fable-5-2" in available_models()
 
 
 def test_a_failed_probe_never_replaces_a_known_reset(home):
@@ -140,7 +140,7 @@ def test_stop_failure_asks_the_named_model_and_keeps_its_reset(home, tmp_path, m
         {"hook_event_name": "StopFailure", "error": "rate_limit", "agent_id": "a1", "last_assistant_message": FABLE_MESSAGE}
     )
     assert out is not None and "fable limited until" in out["systemMessage"]
-    assert "--model claude-fable-5-1" in (tmp_path / "claude.calls").read_text()
+    assert "--model claude-fable-5-2" in (tmp_path / "claude.calls").read_text()
     assert limits.active()["fable"].until == RESET
     assert handle({"hook_event_name": "StopFailure", "error": "server_error"}) is None
 
@@ -168,7 +168,7 @@ def test_the_hook_routes_around_a_limited_model_and_refuses_it_when_named(home):
     )
     assert out is not None and out["hookSpecificOutput"]["updatedInput"]["model"] == "opus"
     assert "fable limited until" in out["systemMessage"]
-    for named in ("fable", "claude-fable-5-1", "Fable", "fable[1m]"):
+    for named in ("fable", "claude-fable-5-2", "Fable", "fable[1m]"):
         out = handle(
             {
                 "hook_event_name": "PreToolUse",
@@ -193,7 +193,7 @@ def test_router_run_learns_the_limit_of_the_model_its_message_names(home, tmp_pa
         client.to_completion(
             {"is_error": True, "api_error_status": 429, "result": FABLE_MESSAGE}, parse_cell("sonnet/low"), seconds=0.5
         )  # not the model named
-    assert "--model claude-fable-5-1" in (tmp_path / "claude.calls").read_text()
+    assert "--model claude-fable-5-2" in (tmp_path / "claude.calls").read_text()
     assert limits.active()["fable"].until == RESET
 
 

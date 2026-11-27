@@ -54,7 +54,7 @@ from typing import Any  # Any: hook events and log records are decoded JSON
 
 from . import clock, floors, limits, natives
 from .agents import unpinned
-from .catalog import MODELS, SHORT_TO_ID, Cell, lattice, parse_cell, worker_cell
+from .catalog import MODELS, SHORT_TO_ID, Cell, lattice, parse_cell, spec_for, worker_cell
 from .classify import classify_rules, read_only
 from .paths import DECISION_LOG, HOOK_ENV, append_jsonl, home, is_child, logging_on, quiet, read_config, read_jsonl
 from .policy import VERIFY_BY_RISK, Policy
@@ -112,8 +112,9 @@ def main_model(transcript_path: str | None) -> str | None:
         model_id = str(message.get("model") or "") if isinstance(message, dict) else ""
         if not model_id:
             continue  # an assistant entry without a model (or of an odd shape) says nothing; look further back
-        if model_id in MODELS:
-            return MODELS[model_id].short
+        spec = spec_for(model_id)
+        if spec is not None:
+            return spec.short
         return next((spec.short for spec in MODELS.values() if spec.short in model_id), None)
     return None
 
@@ -405,8 +406,9 @@ def _stop_failure(event: dict[str, Any]) -> dict[str, Any] | None:
 def _limited_explicit(tool_input: dict[str, Any]) -> dict[str, Any] | None:
     """Refuse a launch that names a model whose usage limit is spent: it would fail. Say until when, and what to do."""
     wanted = str(tool_input.get("model") or "").lower().split("[")[0]  # `fable[1m]` is Fable too
-    if wanted in MODELS:
-        wanted = MODELS[wanted].short  # a full id, `claude-fable-5-1`, names the same model as `fable`
+    spec = spec_for(wanted)
+    if spec is not None:
+        wanted = spec.short  # a full id, `claude-fable-5-2` (or a replaced one), names the same model as `fable`
     limit = limits.active().get(wanted) if wanted else None
     if limit is None:
         return None

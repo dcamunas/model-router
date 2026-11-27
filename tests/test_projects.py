@@ -239,7 +239,7 @@ def test_the_hook_learns_from_model_relaunches_not_from_access_or_other_tasks(tm
             "haiku": "claude-haiku-5-5",
             "sonnet": "claude-sonnet-5-5",
             "opus": "claude-opus-5-5",
-            "fable": "claude-fable-5-1",
+            "fable": "claude-fable-5-2",
         }[model]
         path = tmp_path / f"{agent_id}.jsonl"
         path.write_text(_transcript(prompt, full))

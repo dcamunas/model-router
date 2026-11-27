@@ -27,7 +27,7 @@ from typing import Any  # Any: transcript entries and records are decoded JSON
 
 from . import clock
 from .agents import latest
-from .catalog import MODELS, Usage, cost_usd
+from .catalog import Usage, cost_usd, spec_for
 from .classify import classify_rules
 from .fmt import money
 from .paths import locked, read_jsonl, replace_file
@@ -66,7 +66,7 @@ class SubagentUsage:
 
     def cost(self) -> float | None:
         """Return the list-price cost in USD, or None when the model is not in the catalogue."""
-        return cost_usd(self.model, self.usage) if self.model in MODELS else None
+        return cost_usd(self.model, self.usage) if spec_for(self.model) else None
 
 
 def read_transcript(path: Path) -> SubagentUsage:
@@ -121,7 +121,7 @@ def record(event: dict[str, Any], usage: SubagentUsage, *, decision: dict[str, A
     """
     cls = classify_rules(usage.prompt) if usage.prompt else None
     cost = usage.cost()
-    spec = MODELS.get(usage.model)
+    spec = spec_for(usage.model)
     effort = event.get("effort")
     return {
         "at": clock.now().isoformat(timespec="seconds"),

@@ -167,7 +167,7 @@ def test_spent_reads_main_and_subagent_calls_each_message_once_in_the_period(tmp
         project / "session.jsonl",
         [
             *_assistant("m1", at=T0, cache_read=150_000),
-            *_assistant("m2", at=T0 + timedelta(minutes=1), cache_read=450_000, model="claude-fable-5-1[1m]"),
+            *_assistant("m2", at=T0 + timedelta(minutes=1), cache_read=450_000, model="claude-fable-5-2[1m]"),
             *_assistant("m3", at=T0 - timedelta(days=30), cache_read=999),  # before the period
             *_assistant("x", at=T0, model="gpt-6-luna"),  # not a catalogued model
         ],
@@ -198,7 +198,7 @@ def test_the_usage_log_keeps_its_newer_half_past_the_limit(state, monkeypatch):
 
 def test_model_names_with_suffixes_resolve_to_the_catalogue():
     assert usage.model_id("claude-opus-5-5") == "claude-opus-5-5"
-    assert usage.model_id("claude-fable-5-1[1m]") == "claude-fable-5-1"
+    assert usage.model_id("claude-fable-5-2[1m]") == "claude-fable-5-2"
     assert usage.model_id("gpt-6-luna") is None
 
 
