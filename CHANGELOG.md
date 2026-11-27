@@ -30,8 +30,10 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
   `unavailable`; a model with no quota on the key's tier (`limit: 0`) says so. `auto` falls back to the
   connector's own model in the same call when the table's model is spent. `limits.forget` drops one hold.
 - `router delegate` takes the brief after the options too (`--verify CMD "brief"`), the form the docs use.
-- Codex's flags checked against the real CLI signed out: the configuration keys are accepted, and a signed-out
-  `ask` or `delegate` ends in `auth`.
+- Codex checked live on a ChatGPT sign-in: `ask`, a delegated task with the check, the retry and `--apply`. Its
+  configuration keys are accepted, and signed out `ask` and `delegate` end in `auth`.
+- A delegated patch never holds caches or builds (`__pycache__`, `*.pyc`, `.pytest_cache`, `node_modules`, ...),
+  whether the check or the connector's own test runs left them, nor other files the check left untracked.
 - The delegation nudge: when the five-hour or seven-day window passes `router config --delegate-at` (70% by
   default), the session context and the next prompt (a new `UserPromptSubmit` hook) ask Claude to hand delegable
   work to the connectors set up, once per ten points per window. The status line keeps the last reading of the

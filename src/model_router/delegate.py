@@ -36,6 +36,26 @@ TAIL_FOR_RETRY = 3000  # characters of the check's output the connector sees on 
 TAIL_SHOWN_LINES = 20
 STAT_SHOWN_LINES = 40
 GIT_FAILURE = "git failed"
+# Caches and builds that tests and tools leave in the worktree, the connector's own runs included: never part of the
+# patch, whatever the repository ignores. Git pathspecs, so no setting of the user's repository changes.
+ARTIFACTS: tuple[str, ...] = (
+    "__pycache__",
+    "*.pyc",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "node_modules",
+    ".venv",
+    "*.egg-info",
+    ".DS_Store",
+)
+STAGE: tuple[str, ...] = (
+    "add",
+    "-A",
+    "--",
+    ".",
+    *(f":(exclude,glob){pattern}" for name in ARTIFACTS for pattern in (f"**/{name}", f"**/{name}/**")),
+)
 DELEGATION_ID = re.compile(r"^\d{8}T\d{6}-[0-9a-f]{6}$")
 # The connector can write anything in its worktree, the `.gitattributes` and the `.git` link included: git commands
 # run there by the router never start a hook, an fsmonitor or an external diff or textconv program it could plant.
@@ -216,6 +236,16 @@ def _check(command: str, worktree: Path, timeout: float, log: Path, env: dict[st
     return ok, output
 
 
+def _checked(meta: dict[str, Any], command: str, timeout: float, log: Path, env: dict[str, str]) -> tuple[bool, str]:
+    """Stage what the connector changed, run the check, then drop what the check left behind (caches, builds), so the
+    patch holds the connector's work only. Files the repository ignores stay, as a later check may reuse them.
+    """
+    _worktree_git(meta, *STAGE)
+    result = _check(command, Path(str(meta["worktree"])), timeout, log, env)
+    _worktree_git(meta, "clean", "-fd")
+    return result
+
+
 def _retry_prompt(brief: str, command: str, output: str) -> str:
     return (
         f"{brief}\n\nThe check `{command}` failed after your change. Its output ends with:\n"
@@ -248,7 +278,7 @@ def _work_and_verify(run: _Run, brief: str, command: str | None, verify_timeout:
         run.meta["status"] = "unverified"
         return
     worktree = Path(str(run.meta["worktree"]))
-    ok, output = _check(command, worktree, verify_timeout, state / "verify-1.log", run.env)
+    ok, output = _checked(run.meta, command, verify_timeout, state / "verify-1.log", run.env)
     if not ok:
         retry = Request(
             _retry_prompt(brief, command, output),
@@ -262,7 +292,7 @@ def _work_and_verify(run: _Run, brief: str, command: str | None, verify_timeout:
         if run.result.error is not None:
             run.meta["status"], run.meta["reason"] = "failed", f"{run.result.error.kind}: {run.result.error.message}"
             return
-        ok, output = _check(command, worktree, verify_timeout, state / "verify-2.log", run.env)
+        ok, output = _checked(run.meta, command, verify_timeout, state / "verify-2.log", run.env)
     run.tail = "" if ok else "\n".join(output.rstrip().splitlines()[-TAIL_SHOWN_LINES:])
     run.meta["status"] = "passed" if ok else "failed"
     if not ok:
@@ -273,7 +303,7 @@ def _keep_patch(meta: dict[str, Any]) -> None:
     """Save the worktree's change against the base commit as a patch, with its stat; no change makes it `failed`."""
     base_commit = str(meta["base"])
     diff = ("diff", "--cached", "--no-ext-diff", "--no-textconv")
-    _worktree_git(meta, "add", "-A")
+    _worktree_git(meta, *STAGE)
     patch = _worktree_git(meta, *diff, "--binary", base_commit).stdout
     path = _state(str(meta["id"])) / "changes.patch"
     path.write_text(patch, encoding="utf-8", errors="surrogateescape")
@@ -338,8 +368,12 @@ def start(
     )
     env = base.clean_env(keep=connectors.settings(name).get("verify_env") or ())
     run = _Run(connector, request, meta, Result(name, model or ""), env)
-    _work_and_verify(run, brief, verify, verify_timeout)
-    if run.result.error is None:
+    tampered = False
+    try:
+        _work_and_verify(run, brief, verify, verify_timeout)
+    except DelegateError as exc:  # a tampered worktree, or git failing there: nothing of it is kept
+        meta["status"], meta["reason"], tampered = "failed", str(exc), True
+    if run.result.error is None and not tampered:
         try:
             _keep_patch(meta)
         except DelegateError as exc:  # a tampered worktree, or git failing there: nothing of it is applied

@@ -83,7 +83,9 @@ check that proves it. Steps:
    is required.
 4. **One retry.** If the check fails, Codex gets a second try with the last 3000 characters of the check's output.
    Then the check runs again. The result is `passed`, `failed` or, with `--no-verify`, `unverified`.
-5. **Patch.** The change against the base commit is kept as a patch, with its stat. No change is `failed`.
+5. **Patch.** The change against the base commit is kept as a patch, with its stat. No change is `failed`. Caches
+   and builds that tests leave behind (`__pycache__`, `*.pyc`, `.pytest_cache`, `node_modules`, `.venv`, ...) never
+   enter it, nor anything else the check left untracked, even in a repository that does not ignore them.
 6. **You decide.** `--list` shows this repository's delegations. `--diff ID` prints the patch (clipped; the
    file's path when it is cut). `--apply ID` applies it to the working tree and drops the worktree: it never
    commits. `--discard ID` drops it. `--apply` takes only `passed` and `unverified` delegations; `--force` also
@@ -191,17 +193,19 @@ router config --delegate-at off    # never ask
 
 ## Verified, and not yet
 
-Checked on 28/11/2026 against `codex-cli 0.172.0` signed out, and against Codex's configuration reference:
+Checked on 28/11/2026 against `codex-cli 0.172.0` on a ChatGPT sign-in, and against Codex's configuration reference:
 
 - `approval_policy="never"`, `model_reasoning_effort` and `sandbox_workspace_write.network_access=false` are
-  accepted: the CLI validates its configuration (an unknown value stops it with "unknown variant") and these runs
-  reached the API, stopped there only by the missing sign-in;
+  accepted: the CLI validates its configuration, and an unknown value stops it with "unknown variant";
+- `ask` answers in about five seconds; each call carries about 12K tokens of Codex's own instructions, mostly
+  read from cache;
+- a delegated task: the change, the router's check, the retry that reads the check's tail (it found a requirement
+  the brief left out), the patch and `--apply` (the working tree and the index change, never a commit);
+- `output_tokens` already holds the reasoning tokens (`reasoning_output_tokens` is a part of it), so the router
+  counts `output_tokens` alone;
 - signed out, `ask` and `delegate` end in `auth`, `router doctor` says how to sign in, and `auto` skips Codex.
 
-Not verified until a signed-in run:
-
-- the wording of Codex's usage-limit message, which decides when a failure counts as `limited`;
-- whether reasoning tokens are counted in the output tokens it reports;
-- a whole delegated task: the change, the check, the retry and `--apply`.
+Not verified yet: the wording of Codex's usage-limit message, which decides when a failure counts as `limited`
+(a failure that does not match stays `failed`, and the router goes on offering Codex).
 
 Gemini was checked live on a free key on the same day: see the CHANGELOG for what the first runs changed.

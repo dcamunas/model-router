@@ -298,3 +298,18 @@ def test_the_brief_may_come_after_the_options(repo, monkeypatch, capsys):
     assert code == 0 and "passed" in out
     with pytest.raises(SystemExit):
         main(["delegate", "codex", "--verify", CHECK, BRIEF, "--nope"])
+
+
+def test_what_the_check_leaves_behind_stays_out_of_the_patch(repo, monkeypatch, capsys):
+    def work_and_test(workdir: Path):  # the connector runs the tests too, as Codex does
+        (workdir / "feature.txt").write_text("done\n")
+        (workdir / "pkg" / "__pycache__").mkdir(parents=True)
+        (workdir / "pkg" / "__pycache__" / "mod.cpython-312.pyc").write_bytes(b"x")
+        (workdir / ".pytest_cache").mkdir()
+        (workdir / ".pytest_cache" / "v").write_text("x")
+
+    use(monkeypatch, work_and_test)
+    code, out, _ = run_delegate(capsys, BRIEF, "--verify", "mkdir -p __pycache__ && touch __pycache__/x.pyc build.log")
+    assert code == 0
+    patch = Path(meta_of(delegation_id(out))["patch"]).read_text()
+    assert "feature.txt" in patch and ".pyc" not in patch and "pytest_cache" not in patch and "build.log" not in patch
