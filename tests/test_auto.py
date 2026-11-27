@@ -71,6 +71,13 @@ def test_what_auto_never_hands_out(fakes, mode, kind, risk):
         auto.choose(mode, kind, risk)
 
 
+def test_a_spent_strong_model_falls_back_to_the_connectors_own(fakes):
+    until = clock.now() + timedelta(hours=8)
+    limits.record_failure("gemini/gemini-4-neon", limits.Probe("rejected", until=until, window="gemini/gemini-4-neon"))
+    choice = auto.choose("ask", "analysis", "high")
+    assert (choice.name, choice.model) == ("gemini", None) and "gemini-4-neon: over its quota" in choice.reason
+
+
 def test_auto_models_in_config_replace_the_table(fakes):
     write_config(connectors={"gemini": {"auto_models": {"high": "gemini-4-argon"}}, "codex": {}})
     assert auto.choose("ask", "review", "high").model == "gemini-4-argon"
@@ -89,3 +96,21 @@ def test_router_ask_auto_keeps_what_the_user_set_and_needs_kind_and_risk(fakes, 
     assert fakes["gemini"].requests[0].effort == "medium"
     assert main(["ask", "auto", "q"]) == 2
     assert "needs --kind and --risk" in capsys.readouterr().err
+
+
+def test_router_ask_auto_falls_back_in_the_same_call_when_the_strong_model_is_spent(fakes, capsys):
+    from model_router.connectors.base import ConnectorError
+
+    gemini = fakes["gemini"]
+
+    def run(request):
+        gemini.requests.append(request)
+        if request.model == "gemini-4-neon":
+            return Result("gemini", "gemini-4-neon", error=ConnectorError("limited", "limit: 0", model="gemini-4-neon"))
+        return Result("gemini", "gemini-4-hydrogen", text="the answer")
+
+    gemini.run = run
+    assert main(["ask", "auto", "q", "--kind", "analysis", "--risk", "high"]) == 0
+    out = capsys.readouterr()
+    assert "the answer" in out.out and "gemini-4-neon is over its quota; asking gemini's own model" in out.err
+    assert [r.model for r in gemini.requests] == ["gemini-4-neon", None]

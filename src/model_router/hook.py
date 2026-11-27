@@ -56,6 +56,7 @@ from . import clock, connectors, floors, limits, natives, nudge
 from .agents import unpinned
 from .catalog import MODELS, SHORT_TO_ID, Cell, lattice, parse_cell, spec_for, worker_cell
 from .classify import classify_rules, read_only
+from .connectors.base import connector_of
 from .paths import DECISION_LOG, HOOK_ENV, append_jsonl, home, is_child, logging_on, quiet, read_config, read_jsonl
 from .policy import VERIFY_BY_RISK, Policy
 from .projects import (
@@ -420,7 +421,7 @@ def _connectors_context() -> str:
 
 def _limits_context() -> str:
     """Return a sentence for the session context on the models the account cannot use now, or nothing."""
-    held = {name: limit for name, limit in limits.active().items() if name not in connectors.FACTORIES}
+    held = {name: limit for name, limit in limits.active().items() if connector_of(name) not in connectors.FACTORIES}
     if not held:
         return ""
     if limits.ALL_MODELS in held:

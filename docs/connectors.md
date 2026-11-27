@@ -38,9 +38,13 @@ about them and costs nothing.
   `MEDIUM`, `high` to `HIGH`, `xhigh` and `max` to `XHIGH`. Without one the model decides how long to think.
 - **Output.** At most 8192 tokens per answer, thinking included (`max_output_tokens` in config.json changes it). A
   cut answer says so; a cut answer with a schema is `bad_output`.
-- **Errors.** HTTP 400 is `invalid`; 401 and 403 are `auth`; 402 and 429 are `limited` (with the reset when the
-  provider says how long to wait); 408 and a slow answer are `timeout`; no network is `unavailable`; a prompt or
-  answer the provider blocks is `permission`. Anything else is `failed`.
+- **Errors.** HTTP 400 and 404 (a model that does not exist) are `invalid`; 401 and 403 are `auth`; 402 and 429
+  are `limited`, with the reset when the provider says how long to wait; 408 and a slow answer are `timeout`; 500,
+  502, 503 and 504 ("high demand") are tried once more after three seconds, then 502 to 504 are `unavailable`; no
+  network is `unavailable`; a prompt or answer the provider blocks is `permission`. Anything else is `failed`.
+- **Quotas are per model.** Gemini counts each model apart, so a 429 holds that model only (`gemini/<model>` in
+  `limits.json`) and leaves the others free. On the free tier some models have no quota at all (`limit: 0`, at the
+  time of writing gemini-4-carbon and gemini-4-neon); the error says so and that model waits for the daily reset.
 
 Google AI Plus and Antigravity sign-ins are **not** used. Their terms forbid third-party tools, so the router
 reaches Gemini only through the API.
@@ -148,7 +152,11 @@ for review and analysis. A `--model` or `--effort` you pass wins over the table.
 (`router: auto: analysis/high -> gemini/gemini-4-neon, effort high`). `connectors.<name>.auto_models` in config.json,
 `{"low": "...", "medium": "...", "high": "..."}`, replaces the table's models for that connector.
 
-The table is an assumption, like the Claude start table, until real runs correct it; it has not been measured yet.
+When the table's model is over its quota, `auto` uses the connector's own model instead, in the same call: on a
+free Gemini key, a high-risk question tries gemini-4-neon once, finds no quota, and from then on (until the daily
+reset) goes straight to gemini-4-hydrogen.
+
+The table is an assumption, like the Claude start table, until real runs correct it.
 
 Inside the `router` skill, `router ask` runs without a permission prompt (the skill's `allowed-tools`); `router
 delegate` always asks, since Codex sees the whole worktree.

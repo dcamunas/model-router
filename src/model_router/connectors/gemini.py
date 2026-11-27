@@ -47,7 +47,21 @@ BLOCKED_FINISHES: frozenset[str] = frozenset(
     {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT"}
 )
 RETRY_DELAY = re.compile(r"^(\d+(?:\.\d+)?)s$")
-HTTP_KINDS: dict[int, str] = {400: "invalid", 401: "auth", 403: "auth", 402: "limited", 408: "timeout", 429: "limited"}
+HTTP_KINDS: dict[int, str] = {
+    400: "invalid",
+    401: "auth",
+    403: "auth",
+    402: "limited",
+    404: "invalid",
+    408: "timeout",
+    429: "limited",
+    502: "unavailable",
+    503: "unavailable",
+    504: "unavailable",
+}
+TRANSIENT: frozenset[int] = frozenset({500, 502, 503, 504})  # tried once more after RETRY_WAIT: "high demand" passes
+RETRY_WAIT = 3.0
+NO_FREE_QUOTA = "limit: 0"  # a 429 that names a zero limit: the model has no quota at all on this key's tier
 HTTP_TOO_MANY = 429
 KEY_HINT = f'set {DEFAULT_KEY_ENV} or add the key to the macOS keychain as "{DEFAULT_KEYCHAIN_SERVICE}"'
 
@@ -144,6 +158,7 @@ class GeminiConnector:
         *,
         opener: Callable[..., Any] = urllib.request.urlopen,  # Any: what urlopen returns, a context manager with read()
         keychain: Callable[[str], str | None] | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Keep the settings; `opener` and `keychain` are replaced in tests."""
         self.model: str = settings.get("model") or DEFAULT_MODEL
@@ -154,6 +169,7 @@ class GeminiConnector:
         self.effort: str | None = settings.get("effort") or None
         self._opener = opener
         self._keychain = keychain or read_keychain
+        self._sleep = sleep
 
     def api_key(self) -> str | None:
         """Return the key from the environment, else from the macOS keychain, else None. It is never kept."""
@@ -216,9 +232,15 @@ class GeminiConnector:
         if key is None:
             raise ConnectorError("unavailable", KEY_HINT)
         body = self._body(request, base.compose(request))
-        data = self._call(
-            f"{self.base_url}/models/{urllib.parse.quote(model, safe='')}:generateContent", body, key, request.timeout
-        )
+        url = f"{self.base_url}/models/{urllib.parse.quote(model, safe='')}:generateContent"
+        try:
+            data = self._call(url, body, key, request.timeout)
+        except ConnectorError as exc:
+            if exc.kind != "limited":
+                raise
+            # Gemini counts quotas per model: this one is spent, the others may not be
+            note = " (this model has no quota on this key's tier)" if NO_FREE_QUOTA in exc.message else ""
+            raise ConnectorError("limited", exc.message + note, until=exc.until, model=model) from None
         return self._read(data, request, model)
 
     def _body(self, request: Request, text: str) -> dict[str, Any]:  # Any: the JSON body
@@ -243,13 +265,7 @@ class GeminiConnector:
         payload = json.dumps(body).encode("utf-8") if body is not None else None
         headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
         req = urllib.request.Request(url, data=payload, headers=headers, method="POST" if payload is not None else "GET")
-        try:
-            with self._opener(req, timeout=timeout) as response:
-                raw = response.read()
-        except urllib.error.HTTPError as exc:
-            raise http_error(exc, key) from None
-        except OSError as exc:
-            raise transport_error(exc) from None
+        raw = self._send(req, key, timeout)
         try:
             data = json.loads(raw)
         except ValueError:
@@ -257,6 +273,21 @@ class GeminiConnector:
         if not isinstance(data, dict):
             raise ConnectorError("failed", "Gemini answered something unexpected")
         return data
+
+    def _send(self, req: urllib.request.Request, key: str, timeout: float) -> bytes:
+        """Send `req` and return the body, once more after RETRY_WAIT on a transient server error."""
+        for tries_left in (1, 0):
+            try:
+                with self._opener(req, timeout=timeout) as response:
+                    return response.read()
+            except urllib.error.HTTPError as exc:
+                if exc.code in TRANSIENT and tries_left:
+                    self._sleep(RETRY_WAIT)
+                    continue
+                raise http_error(exc, key) from None
+            except OSError as exc:
+                raise transport_error(exc) from None
+        raise ConnectorError("failed", "Gemini gave no answer")  # not reached: the last try returns or raises
 
     def _read(self, data: dict[str, Any], request: Request, requested: str) -> Result:
         """Turn the provider's answer into a Result: block, cut, JSON and clip checks, then usage and cost."""

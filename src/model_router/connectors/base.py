@@ -60,13 +60,14 @@ BASE_ENV: tuple[str, ...] = ("PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL"
 class ConnectorError(Exception):
     """A connector's failure, of one of ERROR_KINDS; `until` is the quota's reset when a `limited` one knows it."""
 
-    def __init__(self, kind: str, message: str, *, until: datetime | None = None) -> None:
+    def __init__(self, kind: str, message: str, *, until: datetime | None = None, model: str | None = None) -> None:
         if kind not in ERROR_KINDS:
             raise ValueError(f"unknown error kind {kind!r}; known: {', '.join(ERROR_KINDS)}")
         super().__init__(message)
         self.kind = kind
         self.message = message
         self.until = until
+        self.model = model  # set when a `limited` quota is one model's, not the whole connector's
 
     def to_dict(self) -> dict[str, Any]:
         return {"kind": self.kind, "message": self.message, "until": self.until.isoformat() if self.until else None}
@@ -279,20 +280,36 @@ def attempt(name: str, run_once: Callable[[], Result]) -> Result:
     return result
 
 
+def limit_key(name: str, model: str | None = None) -> str:
+    """Return the key a quota is kept under in limits.json: the connector's name, or `name/model` for one model's."""
+    return f"{name}/{model}" if model else name
+
+
+def connector_of(key: str) -> str:
+    """Return the connector a limits.json key belongs to (`gemini/gemini-4-carbon` -> `gemini`)."""
+    return key.split("/", 1)[0]
+
+
 def note_limit(name: str, error: ConnectorError | None) -> None:
-    """Keep a connector's spent quota in limits.json under its own name, until its reset (or for a short while when
-    the reset is unknown), as the router keeps a Claude model's.
+    """Keep a spent quota in limits.json until its reset (or for a short while when the reset is unknown), as the
+    router keeps a Claude model's: under the connector's name, or under `name/model` when it is one model's quota
+    (a provider that counts per model, as Gemini does, leaves the other models free).
     """
     if error is None or error.kind != "limited":
         return
+    key = limit_key(name, error.model)
     status = "rejected" if error.until is not None else "unknown"
-    limits.record_failure(name, limits.Probe(status, until=error.until, window=name))
+    limits.record_failure(key, limits.Probe(status, until=error.until, window=key))
 
 
-def limited_until(name: str) -> datetime | None:
-    """Return until when a connector's quota is spent, or None when it is not (as far as the router knows)."""
-    held = limits.active().get(name)
-    return (held.until or held.seen) if held is not None else None
+def limited_until(name: str, model: str | None = None) -> datetime | None:
+    """Return until when a connector's quota is spent (the whole connector's, or `model`'s when given), or None."""
+    held = limits.active()
+    for key in (name, limit_key(name, model) if model else None):
+        found = held.get(key) if key else None
+        if found is not None:
+            return found.until or found.seen
+    return None
 
 
 def record(

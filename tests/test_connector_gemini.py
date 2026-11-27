@@ -76,6 +76,7 @@ def _key(monkeypatch):
 
 def connector(*items, settings=None, **kwargs) -> tuple[GeminiConnector, Opener]:
     opener = Opener(*items)
+    kwargs.setdefault("sleep", lambda _seconds: None)
     return GeminiConnector(settings or {}, opener=opener, **kwargs), opener
 
 
@@ -142,7 +143,22 @@ def test_rate_limit_with_retry_info_is_kept_until_its_reset(state):
     result = gem.run(Request("q"))
     assert result.error is not None and result.error.kind == "limited" and result.error.until is not None
     assert timedelta(seconds=25) < result.error.until - before < timedelta(seconds=40)
-    assert "gemini" in limits.active()
+    held = limits.active()
+    assert "gemini/gemini-4-hydrogen" in held and "gemini" not in held  # Gemini counts per model
+
+
+def test_a_model_without_quota_on_the_tier_holds_that_model_only(state):
+    gem, _ = connector(failure(429, "RESOURCE_EXHAUSTED", "Quota exceeded ... limit: 0, model: gemini-4-carbon"))
+    result = gem.run(Request("q", model="gemini-4-carbon"))
+    assert result.error is not None and "no quota on this key's tier" in result.error.message
+    assert base.limited_until("gemini", "gemini-4-carbon") is not None and base.limited_until("gemini") is None
+
+
+def test_high_demand_is_tried_once_more(state):
+    waits = []
+    gem, opener = connector(failure(503, "UNAVAILABLE", "high demand"), answer("fine"), sleep=waits.append)
+    result = gem.run(Request("q"))
+    assert result.ok and result.text == "fine" and waits == [3.0]
 
 
 def test_rate_limit_without_retry_info_has_no_reset(state):
@@ -152,10 +168,19 @@ def test_rate_limit_without_retry_info_has_no_reset(state):
 
 
 @pytest.mark.parametrize(
-    ("code", "kind"), [(400, "invalid"), (403, "auth"), (402, "limited"), (408, "timeout"), (500, "failed"), (503, "failed")]
+    ("code", "kind"),
+    [
+        (400, "invalid"),
+        (403, "auth"),
+        (402, "limited"),
+        (408, "timeout"),
+        (404, "invalid"),
+        (500, "failed"),
+        (503, "unavailable"),
+    ],
 )
 def test_http_codes_map_to_kinds(state, code, kind):
-    gem, _ = connector(failure(code, "X", "boom"))
+    gem, _ = connector(failure(code, "X", "boom"), failure(code, "X", "boom"))  # a transient one is tried twice
     result = gem.run(Request("q"))
     assert result.error is not None and result.error.kind == kind
 

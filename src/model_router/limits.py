@@ -140,6 +140,21 @@ def record_check(model: str, probe: Probe) -> Limit | None:
     return _store(model, probe, hold_unknown=False)
 
 
+def forget(key: str) -> bool:
+    """Drop the hold kept under `key` (a model, or a connector's `name` or `name/model`) and return whether there was
+    one. Only that key: the account's own limit and the windows stay as they are.
+    """
+    path = limits_path()
+    with locked(path):
+        data = read_json(path)
+        stored = data.get("models")
+        if not isinstance(stored, dict) or key not in stored:
+            return False
+        stored.pop(key)
+        replace_file(path, json.dumps(data, indent=1))
+    return True
+
+
 def _store(model: str, probe: Probe, *, hold_unknown: bool) -> Limit | None:
     now = clock.now()
     rejected = probe.status == "rejected" and probe.until is not None and probe.until > now

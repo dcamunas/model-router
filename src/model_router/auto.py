@@ -18,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import connectors, limits
+from .connectors.base import limited_until
 
 EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh")
 ASK_ORDER: tuple[str, ...] = ("gemini", "codex")
@@ -78,6 +79,15 @@ def _model(name: str, risk: str) -> str | None:
     return MODELS.get(name, {}).get(risk)
 
 
+def _own_model(name: str) -> str | None:
+    """Return the model a connector runs when none is asked (its `model` setting, or its built-in default)."""
+    try:
+        own = getattr(connectors.get(name), "model", None) or connectors.settings(name).get("model")
+    except Exception:  # noqa: BLE001 - a connector that cannot load has no model to speak of
+        return None
+    return own if isinstance(own, str) else None
+
+
 def effort_for(kind: str, risk: str) -> str:
     """Return the higher of the effort the kind needs and the effort the risk asks."""
     wanted = (KIND_EFFORT.get(kind, "medium"), RISK_EFFORT.get(risk, "medium"))
@@ -96,13 +106,19 @@ def choose(mode: str, kind: str, risk: str) -> Choice:
         raise ChoiceError(f"a {kind} task is not delegated: use `router ask auto`, or do it in Claude")
     if mode == "ask" and kind == "agentic":
         raise ChoiceError("agentic work is not one question: use `router delegate auto`, or do it in Claude")
-    skipped = []
+    skipped: list[str] = []
     for name in ASK_ORDER if mode == "ask" else DELEGATE_ORDER:
         ok, why = _ready(name)
+        model = _model(name, risk) if ok else None
+        if ok and model and limited_until(name, model):
+            skipped.append(f"{model}: over its quota")  # a per-model quota: the connector's own model may be free
+            model = None
+        if ok and limited_until(name, _own_model(name)):
+            ok, why = False, f"{_own_model(name)} over its quota"
         if not ok:
             skipped.append(f"{name}: {why}")
             continue
-        model, effort = _model(name, risk), effort_for(kind, risk)
+        effort = effort_for(kind, risk)
         reason = f"{kind}/{risk} -> {name}/{model or 'its own model'}, effort {effort}"
         return Choice(name, model, effort, reason + (f" ({'; '.join(skipped)})" if skipped else ""))
     raise ChoiceError(f"no connector ready ({'; '.join(skipped)}): do it in Claude")

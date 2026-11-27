@@ -25,6 +25,10 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
   among the connectors ready now; critical work, or none ready, is refused and stays in Claude. The table is an
   assumption until measured; `connectors.<name>.auto_models` replaces its models.
 - The `router` skill allows `router ask` without a permission prompt; `router delegate` still asks.
+- Gemini, from the first live runs: quotas are kept per model (`gemini/<model>`), since Gemini counts each model
+  apart; a 404 (unknown model) is `invalid`; 500 and 502 to 504 are tried once more, then 502 to 504 are
+  `unavailable`; a model with no quota on the key's tier (`limit: 0`) says so. `auto` falls back to the
+  connector's own model in the same call when the table's model is spent. `limits.forget` drops one hold.
 - The delegation nudge: when the five-hour or seven-day window passes `router config --delegate-at` (70% by
   default), the session context and the next prompt (a new `UserPromptSubmit` hook) ask Claude to hand delegable
   work to the connectors set up, once per ten points per window. The status line keeps the last reading of the

@@ -126,3 +126,11 @@ def test_prices_come_from_config_first_and_unknown_models_have_no_cost(state):
     assert prices.cost("gemini", "gemini-9-future", usage) is None
     write_config(connectors={"gemini": {"prices": {"gemini-9-future": [1, 2, 0.5]}}})
     assert prices.cost("gemini", "gemini-9-future", usage) == pytest.approx(3.5)
+
+
+def test_forget_drops_one_hold_and_leaves_the_rest(state):
+    until = base.clock.now() + timedelta(hours=2)
+    limits.record_failure("gemini", limits.Probe("rejected", until=until, window="gemini"))
+    limits.record_failure("codex", limits.Probe("rejected", until=until, window="codex"))
+    assert limits.forget("gemini") and not limits.forget("gemini")
+    assert "gemini" not in limits.active() and "codex" in limits.active()

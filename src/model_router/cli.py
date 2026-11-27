@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any  # Any: decoded JSON (records, tunings, configs)
@@ -192,9 +192,15 @@ def _cmd_ask(args: argparse.Namespace) -> int:
     here = _here()
     files = _ask_files(args, Path(here) if here else Path.cwd())
     schema = _ask_schema(args.schema)
+    picked = args.model if args.connector == "auto" else None  # the table's model, to fall back from
     if args.connector == "auto":
         args.connector = _auto("ask", args.kind, args.risk, args)
+        picked = args.model if picked is None else None
     connector = _connector_for(args.connector, "ask")
+    model = args.model or getattr(connector, "model", None)
+    held = connector_base.limited_until(args.connector, model) if isinstance(model, str) else None
+    if held is not None:
+        raise CommandError(f"{args.connector}/{model} is over its quota until {clock.local(held)}; another --model may not be")
     request = Request(
         prompt,
         mode="ask",
@@ -207,6 +213,13 @@ def _cmd_ask(args: argparse.Namespace) -> int:
         timeout=args.timeout or connector_base.DEFAULT_TIMEOUT,
     )
     result = connector.run(request)
+    error = result.error
+    if picked and error is not None and error.kind == "limited" and error.model == picked:
+        # auto's model has no quota left: the connector's own model counts apart (Gemini counts per model)
+        print(f"router: auto: {picked} is over its quota; asking {args.connector}'s own model", file=sys.stderr)
+        connector_base.record(result, request, access=connector.access, project=here)
+        request = replace(request, model=None)
+        result = connector.run(request)
     connector_base.record(result, request, access=connector.access, project=here)
     return _print_answer(result, args.connector, args)
 
