@@ -21,7 +21,9 @@ profiles on one machine share no decisions, measurements, limits or settings.
   the transcripts of the profiles it is given to count tokens and keeps nothing; the status line reads the time and
   cache write of the session's last calls from its transcript, for `cache until`, and keeps nothing of it. When Fable is among the models,
   the status line also sends the word "ok" to Fable through `claude -p`, on your account, at most every 30 minutes,
-  to read Fable's weekly window into `limits.json`.
+  to read Fable's weekly window into `limits.json`. It also keeps the last reading of the five-hour and seven-day
+  windows in `windows.json` (percent used and reset times, nothing else) for the delegation nudge, and `nudges.json`
+  holds which session already heard it.
 - In a repository that shares counts, the hook adds weekly files to `.claude/model-router/` with counts
   and nothing else: launches and relaunches per kind, risk and cell, and runs and repeats of the agents
   committed in the repository itself. An agent from your profile, a plugin, a link or an untracked file is

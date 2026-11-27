@@ -52,7 +52,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any  # Any: hook events and log records are decoded JSON
 
-from . import clock, connectors, floors, limits, natives
+from . import clock, connectors, floors, limits, natives, nudge
 from .agents import unpinned
 from .catalog import MODELS, SHORT_TO_ID, Cell, lattice, parse_cell, spec_for, worker_cell
 from .classify import classify_rules, read_only
@@ -338,6 +338,8 @@ def handle(event: dict[str, Any]) -> dict[str, Any] | None:
         return None
     if name == "StopFailure":
         return _stop_failure(event)
+    if name == "UserPromptSubmit":
+        return _prompt_nudge(event)
     if name != "PreToolUse" or event.get("tool_name") != "Agent":
         return None
     return _pre_agent(event)
@@ -349,7 +351,7 @@ def _session_start(event: dict[str, Any]) -> dict[str, Any]:
     """
     with contextlib.suppress(OSError):
         finalize_subagents(home() / SUBAGENT_LOG)  # the last session's subagents, now that their transcripts settled
-    context = SESSION_CONTEXT + _limits_context() + _connectors_context()
+    context = SESSION_CONTEXT + _limits_context() + _connectors_context() + _nudge(event)
     out: dict[str, Any] = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
     raised = _tune(event)
     _share(event)
@@ -358,6 +360,25 @@ def _session_start(event: dict[str, Any]) -> dict[str, Any]:
     if notices and not quiet():
         out["systemMessage"] = "\n".join(notices)
     return out
+
+
+def _nudge(event: dict[str, Any]) -> str:
+    """Return the sentence that asks Claude to delegate while the account's windows are high, or nothing."""
+    if is_child():
+        return ""
+    try:
+        return nudge.context(str(event.get("session_id") or ""))
+    except Exception as exc:  # noqa: BLE001 - a nudge is advice: it must never cost the prompt or the session
+        sys.stderr.write(f"router-hook: delegation nudge skipped: {type(exc).__name__}: {exc}\n")
+        return ""
+
+
+def _prompt_nudge(event: dict[str, Any]) -> dict[str, Any] | None:
+    """Add the delegation nudge to the prompt's context when a window just climbed past the threshold; else silence."""
+    text = _nudge(event).strip()
+    if not text:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
 
 
 def _natives() -> list[str]:

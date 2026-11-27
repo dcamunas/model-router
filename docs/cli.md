@@ -46,6 +46,10 @@ router config --models haiku,sonnet,opus --judge opus/xhigh --lean on --natives 
 # The effort no start cell goes below (low by default; medium or high raise every lower start on its own model)
 router config --min-effort medium
 
+# When a window of the account passes this percent, ask Claude to hand delegable work to the connectors (70 by
+# default; off never asks)
+router config --delegate-at 60
+
 # The other profiles signed in to the same account, which `router usage` reads too
 router config --usage-profiles ~/.claude-other
 

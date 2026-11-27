@@ -126,6 +126,22 @@ Gemini costs come from a table copied from the provider's pricing page on 27/11/
 not in `prices`, has **no cost**: the router shows none rather than a guess. Work on a subscription has no cost
 either; it spends the plan's quota, which `router stats` counts in runs.
 
+## Before the limit: the nudge
+
+A connector saves Claude quota only while there is quota left. The status line command keeps the last reading of the
+account's five-hour and seven-day windows in `windows.json`. When one passes the threshold (70% by default), the
+router tells Claude, at the start of a session and on the next prompt, to hand what is delegable to the connectors
+that are set up and not over their quota, and to keep in the chat what needs it. It says so once per ten points
+per window and reset, so a window at 72% speaks once and again at 80%, not on every prompt.
+
+It needs the status line (the router's, which the plugin sets up where none is set) and at least one connector set
+up; without either it says nothing. A reading older than an hour says nothing either.
+
+```bash
+router config --delegate-at 60     # ask earlier
+router config --delegate-at off    # never ask
+```
+
 ## What the commands show
 
 - `router doctor` has one line per configured connector: `connector gemini: available`, or a warning

@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any  # Any: decoded JSON (records, tunings, configs)
 
-from . import agents, clock, connector_report, connectors, delegate, floors, limits, natives, projects, shared, team, usage
+from . import agents, clock, connector_report, connectors, delegate, floors, limits, natives, nudge, projects, shared, team, usage
 from .catalog import (
     AUTO_EFFORTS,
     MODELS,
@@ -379,6 +379,7 @@ def _cmd_statusline(_args: argparse.Namespace) -> int:
             status.fable, status.fable_resets = fable
         print(usage.statusline_text(status), flush=True)
         if not is_child():
+            nudge.keep_windows(status.five_hour, status.five_hour_resets, status.seven_day, status.seven_day_resets)
             if logging_on():
                 usage.keep_sample(status)
             usage.refresh_fable()  # not a log: Fable's window is read whenever Fable is among the models
@@ -867,6 +868,29 @@ def _cmd_cells(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _delegate_at(raw: str) -> float | bool | None:
+    """Return the config value of `--delegate-at`: False for off, None for the default, else a percent in 1-100."""
+    if raw.strip().lower() == "off":
+        return False
+    try:
+        percent = float(raw.strip().rstrip("%"))
+    except ValueError as exc:
+        raise CommandError(f"--delegate-at takes a percent (1-100) or off, not {raw!r}") from exc
+    if not 1 <= percent <= 100:
+        raise CommandError("--delegate-at takes a percent from 1 to 100, or off")
+    return None if percent == nudge.DEFAULT_THRESHOLD else percent
+
+
+def _write_switches(args: argparse.Namespace) -> None:
+    """Write the on/off and threshold settings of `router config` that were given."""
+    if args.delegate_at is not None:
+        write_config(delegate_at=_delegate_at(args.delegate_at))
+    if args.lean is not None:
+        write_config(lean=None if args.lean == "on" else False)
+    if args.natives is not None:
+        write_config(natives=None if args.natives == "on" else False)
+
+
 def _cmd_config(args: argparse.Namespace) -> int:
     try:
         said = connector_report.apply(args.connector, args.settings)
@@ -875,10 +899,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
         return 2
     if said:
         print(said)
-    if args.lean is not None:
-        write_config(lean=None if args.lean == "on" else False)
-    if args.natives is not None:
-        write_config(natives=None if args.natives == "on" else False)
+    _write_switches(args)
     if args.models is not None:
         write_config(models=_model_names(args.models))
     if args.judge is not None:
@@ -897,6 +918,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"available models: {', '.join(MODELS[m].short for m in configured_models())}")
     print(f"judge for critical reviews on the chat's model: {cfg.get('judge') or DEFAULT_JUDGE + ' (default)'}")
     print(f"minimum effort of a start cell: {configured_min_effort()}")
+    limit = nudge.threshold()
+    print(f"ask to delegate when a window passes: {'off' if limit is None else f'{limit:g}%'}")
     print(f"read-only agent for reading tasks: {'off' if cfg.get('lean') is False else 'on'}")
     print(f"native settings written once into settings.json: {'on' if natives.enabled() else 'off'}")
     print(f"profiles `router usage` reads: {', '.join(_home_relative(p) for p in _usage_profiles(None))}")
@@ -1005,6 +1028,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-effort",
         choices=AUTO_EFFORTS,
         help=f"effort no start cell goes below, on its own model (default {DEFAULT_MIN_EFFORT}: the table's own choices)",
+    )
+    sg.add_argument(
+        "--delegate-at",
+        metavar="PERCENT|off",
+        help=f"when a window of the account passes this, ask Claude to hand delegable work to the connectors set up "
+        f"(default {nudge.DEFAULT_THRESHOLD:g}); off never asks",
     )
     sg.add_argument(
         "--lean",

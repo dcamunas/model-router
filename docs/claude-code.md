@@ -259,7 +259,8 @@ of a subagent nobody gave one to Claude Code: such a subagent, like the subsessi
 chat's model. The record of what it set is `~/.claude/model-router/natives.json`. The skill `router` covers what a
 hook cannot do: check a subagent's result by risk and relaunch it higher when it fails. `/model-router:doctor`
 runs `router doctor` from the chat and reports its lines (`--live` also asks Claude once per model). A launch takes the hook about 50 milliseconds, and the
-hooks call no API, with one exception: after a usage-limit failure, the StopFailure hook asks the limited model for one
+hooks call no API (`UserPromptSubmit` only reads `windows.json` to say, once per ten points, that a window passed
+`--delegate-at`: see [connectors.md](connectors.md#before-the-limit-the-nudge)), with one exception: after a usage-limit failure, the StopFailure hook asks the limited model for one
 word (a `claude -p` call of up to 30 seconds) to learn its reset. The status line, when you set it, asks Fable for one
 word at most every 30 minutes, in the background, to read Fable's weekly window. They block only a launch that names a
 model over its limit; on any error they exit with one line on stderr. Agents with a fixed model, plugin agents and forks are
