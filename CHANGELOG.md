@@ -2,14 +2,16 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.31.0] - 2026-11-28
 
 ### Added
 
 - `router config --delegation proactive|nudge|off`. `proactive`, the default, has the session context tell Claude
   to use the connectors set up first for the work that fits (questions about named files, well-defined coding
   tasks with a check, at low or medium risk), since they spend no Claude quota; `nudge` keeps 0.30.0's behaviour,
-  only near a usage limit; `off` silences them and the nudge. The `router` skill says the same.
+  only near a usage limit; `off` silences them and the nudge. The `router` skill says the same. Checked with
+  Claude (Sonnet) on four tasks: it read a short file and grepped a long one itself, handed a whole 783-line
+  file to Gemini and checked the answer against it, and kept a critical security review.
 
 ### Fixed
 

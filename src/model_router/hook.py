@@ -403,8 +403,9 @@ CONNECTOR_USES = {
 
 
 PROACTIVE_ASK = (
-    "questions about files you can name (summarize, extract, classify, a second opinion on a design), low or medium "
-    'risk: `router ask auto --kind K --risk R "<question>" --files <paths>`'
+    "questions about long files, several files or logs you can name, where reading them yourself costs far more than "
+    "the answer (summarize, extract, classify, a second opinion on a design), low or medium risk: "
+    '`router ask auto --kind K --risk R "<question>" --files <paths>` (a short file is cheaper to read yourself)'
 )
 PROACTIVE_DELEGATE = (
     "a well-defined coding task with a command that proves it, low or medium risk: "

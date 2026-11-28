@@ -115,7 +115,9 @@ command line: the Agent tool runs Claude models alone. They spend no Claude quot
 near a usage limit; with `nudge` only when the context says a window runs high; with `off` never.
 
 - `router ask auto --kind summarize --risk low "<question>" --files src/a.py:10-80 [--schema f.json]`: a
-  question about files you can name (extract, summarise, classify, a second opinion on a design). Only those
+  question about long files, several files or logs you can name, where reading them yourself costs far more
+  than the answer (extract, summarise, classify, a second opinion on a design); a short file, or a part grep
+  finds, is cheaper to read yourself. Check what comes back against the files before you rely on it. Only those
   files leave the machine; secrets and paths outside the repository are refused. The answer comes back clipped.
 - `router delegate auto --risk medium --verify "<test command>" "<brief>"`: a whole coding task that is
   fully defined and has a check that proves it (tests, a type check, a build). Codex works in a disposable

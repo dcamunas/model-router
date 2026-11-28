@@ -22,7 +22,7 @@ about them and costs nothing.
 
 | Mode | The session context tells Claude |
 |---|---|
-| `proactive` (default) | use them **first** for the work that fits, since they spend no Claude quota: questions about files it can name, at low or medium risk (`router ask auto`), and well-defined coding tasks with a check, at low or medium risk (`router delegate auto`); keep in Claude what is high or critical risk, needs the conversation or exploring the repository, or what `auto` refuses |
+| `proactive` (default) | use them **first** for the work that fits, since they spend no Claude quota: questions about long files, several files or logs it can name (a short file is cheaper to read itself), at low or medium risk (`router ask auto`), and well-defined coding tasks with a check, at low or medium risk (`router delegate auto`); keep in Claude what is high or critical risk, needs the conversation or exploring the repository, or what `auto` refuses |
 | `nudge` | they exist, on request only; and, when a window of the account passes `--delegate-at`, to hand them what is delegable |
 | `off` | nothing, and no nudge |
 
