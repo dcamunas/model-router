@@ -4,6 +4,13 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
 
 ## [Unreleased]
 
+### Added
+
+- `router config --delegation proactive|nudge|off`. `proactive`, the default, has the session context tell Claude
+  to use the connectors set up first for the work that fits (questions about named files, well-defined coding
+  tasks with a check, at low or medium risk), since they spend no Claude quota; `nudge` keeps 0.30.0's behaviour,
+  only near a usage limit; `off` silences them and the nudge. The `router` skill says the same.
+
 ### Fixed
 
 - A cell whose model is not available moves to the model below at the effort that makes up for it (the least as

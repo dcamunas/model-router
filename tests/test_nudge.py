@@ -83,3 +83,11 @@ def test_the_status_line_keeps_the_last_reading(state, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO(json.dumps(payload)))
     assert main(["statusline"]) == 0
     assert json.loads((home() / nudge.WINDOWS_FILE).read_text())["five_hour"] == 64
+
+
+def test_delegation_off_silences_the_nudge_too(codex, capsys):
+    assert main(["config", "--delegation", "off"]) == 0 and read_config()["delegation"] == "off"
+    reading(five=95)
+    assert prompt() == ""
+    assert main(["config", "--delegation", "proactive"]) == 0 and "delegation" not in read_config()
+    assert "95%" in prompt()

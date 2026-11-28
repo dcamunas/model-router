@@ -402,21 +402,40 @@ CONNECTOR_USES = {
 }
 
 
-def _connectors_context() -> str:
-    """Return a sentence on the other providers config.json sets up and the ones over their quota, or nothing.
+PROACTIVE_ASK = (
+    "questions about files you can name (summarize, extract, classify, a second opinion on a design), low or medium "
+    'risk: `router ask auto --kind K --risk R "<question>" --files <paths>`'
+)
+PROACTIVE_DELEGATE = (
+    "a well-defined coding task with a command that proves it, low or medium risk: "
+    '`router delegate auto --risk R --verify "<test command>" "<brief>"`, then read `--diff ID` and `--apply ID` or '
+    "`--discard ID`"
+)
 
-    Nothing at all when none is set up, so a session without connectors pays no context for them.
+
+def _connectors_context() -> str:
+    """Return the sentence on the other providers config.json sets up, by `router config --delegation`, and the ones
+    over their quota; nothing when none is set up or the mode is off, so such a session pays no context for them.
     """
     names = connectors.configured()
-    if not names:
+    mode = connectors.delegation()
+    if not names or mode == "off":
         return ""
     held = limits.active()
-    uses = "; ".join(CONNECTOR_USES.get(name, f"`router ask {name}`") for name in names)
     over = "; ".join(f"{name} is over its quota until {held[name].when()}" for name in names if name in held)
+    tail = f" {over}." if over else ""
+    if mode == "nudge":
+        uses = "; ".join(CONNECTOR_USES.get(name, f"`router ask {name}`") for name in names)
+        return (
+            f" Other providers, on request only: {uses}; `auto` in place of the name picks connector, model and effort "
+            f"from --kind and --risk (the `router` skill says when)."
+        ) + tail
+    work = [PROACTIVE_ASK] + ([PROACTIVE_DELEGATE] if "codex" in names else [])
     return (
-        f" Other providers, on request only: {uses}; `auto` in place of the name picks connector, model and effort from "
-        f"--kind and --risk (the `router` skill says when)."
-    ) + (f" {over}." if over else "")
+        " Other providers spend no Claude quota: use them first for the work that fits, " + "; ".join(work) + ". "
+        "Do it yourself when the risk is high or critical, the task needs this conversation or exploring the repository, "
+        "or auto refuses (the `router` skill has the rest)."
+    ) + tail
 
 
 def _limits_context() -> str:

@@ -94,7 +94,7 @@ def _sentence(over: list[tuple[str, float, int | None]], ready: list[str]) -> st
 
 def context(session: str, *, now: float | None = None) -> str:
     """Return the sentence that asks Claude to delegate, or nothing; said once per band per window for `session`."""
-    limit = threshold()
+    limit = threshold() if connectors.delegation() != "off" else None
     ready = _ready() if limit is not None else []
     if not ready or limit is None:
         return ""

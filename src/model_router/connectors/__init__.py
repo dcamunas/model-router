@@ -26,6 +26,19 @@ FACTORIES: dict[str, str] = {
 }
 
 
+DELEGATION_MODES: tuple[str, ...] = ("proactive", "nudge", "off")
+DEFAULT_DELEGATION = "proactive"
+
+
+def delegation() -> str:
+    """Return how Claude is told about the connectors set up (`router config --delegation`): `proactive`, use them
+    first for the work that fits, since they spend no Claude quota; `nudge`, only when an account window runs high;
+    `off`, never.
+    """
+    value = read_config().get("delegation", DEFAULT_DELEGATION)
+    return value if value in DELEGATION_MODES else DEFAULT_DELEGATION
+
+
 def names() -> list[str]:
     """Return every connector this router knows, configured or not."""
     return list(FACTORIES)

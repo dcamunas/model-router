@@ -2,7 +2,7 @@
 
 [← README](../README.md)
 
-Models of other providers, reached on request. The hook never uses them. Jump to [Gemini](#gemini),
+Models of other providers, which Claude calls through the `router` command. The hook never uses them. Jump to [Gemini](#gemini),
 [Codex](#codex), [Delegating a task](#delegating-a-task) or [Set up](#set-up).
 
 ## What they are and why
@@ -17,6 +17,17 @@ after. When the account's limit is spent, the chat stops too, and no connector b
 
 A connector is off until you set it up ([Set up](#set-up)). With none set up, the session context says nothing
 about them and costs nothing.
+
+### When Claude uses them: `router config --delegation`
+
+| Mode | The session context tells Claude |
+|---|---|
+| `proactive` (default) | use them **first** for the work that fits, since they spend no Claude quota: questions about files it can name, at low or medium risk (`router ask auto`), and well-defined coding tasks with a check, at low or medium risk (`router delegate auto`); keep in Claude what is high or critical risk, needs the conversation or exploring the repository, or what `auto` refuses |
+| `nudge` | they exist, on request only; and, when a window of the account passes `--delegate-at`, to hand them what is delegable |
+| `off` | nothing, and no nudge |
+
+The sentence costs about 150 tokens per session, only while a connector is set up. What comes of it is measured:
+every call and delegation goes to `connectors.jsonl` (its check, whether you applied it), and `router stats` shows it.
 
 | Connector | Does | Reached through | Billed |
 |---|---|---|---|

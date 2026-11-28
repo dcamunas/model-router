@@ -53,6 +53,9 @@ router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run 
 # Release one hold (a Claude model, a connector, or one model of a connector), as `router limits` lists it
 router limits --forget gemini/gemini-4-neon
 
+# When Claude uses the connectors: proactive (default: first for the work that fits), nudge (near a limit), off
+router config --delegation nudge
+
 # When a window of the account passes this percent, ask Claude to hand delegable work to the connectors (70 by
 # default; off never asks)
 router config --delegate-at 60

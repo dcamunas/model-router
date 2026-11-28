@@ -936,6 +936,8 @@ def _write_switches(args: argparse.Namespace) -> None:
     """Write the on/off and threshold settings of `router config` that were given."""
     if args.delegate_at is not None:
         write_config(delegate_at=_delegate_at(args.delegate_at))
+    if args.delegation is not None:
+        write_config(delegation=None if args.delegation == connectors.DEFAULT_DELEGATION else args.delegation)
     if args.lean is not None:
         write_config(lean=None if args.lean == "on" else False)
     if args.natives is not None:
@@ -970,6 +972,7 @@ def _cmd_config(args: argparse.Namespace) -> int:
     print(f"judge for critical reviews on the chat's model: {cfg.get('judge') or DEFAULT_JUDGE + ' (default)'}")
     print(f"minimum effort of a start cell: {configured_min_effort()}")
     limit = nudge.threshold()
+    print(f"delegation to the connectors: {connectors.delegation()}")
     print(f"ask to delegate when a window passes: {'off' if limit is None else f'{limit:g}%'}")
     print(f"read-only agent for reading tasks: {'off' if cfg.get('lean') is False else 'on'}")
     print(f"native settings written once into settings.json: {'on' if natives.enabled() else 'off'}")
@@ -1080,6 +1083,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-effort",
         choices=AUTO_EFFORTS,
         help=f"effort no start cell goes below, on its own model (default {DEFAULT_MIN_EFFORT}: the table's own choices)",
+    )
+    sg.add_argument(
+        "--delegation",
+        choices=connectors.DELEGATION_MODES,
+        help="how Claude is told about the connectors set up: proactive (default) uses them first for the low and "
+        "medium risk work that fits; nudge only when a window of the account runs high; off never",
     )
     sg.add_argument(
         "--delegate-at",

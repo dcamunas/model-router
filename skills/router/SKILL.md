@@ -110,30 +110,27 @@ the design is yours and it touches production, money, customers or deletions:
 ## Other providers
 
 Only when the session context names them (they are set up in config.json), and only through the
-command line: the Agent tool runs Claude models alone. What they save is your quota and this chat's
-context, so use them **before** a usage limit, not after: with the account's limit spent this chat
-stops too.
+command line: the Agent tool runs Claude models alone. They spend no Claude quota, so with
+`router config --delegation proactive` (the default) use them **first** for the work that fits, not only
+near a usage limit; with `nudge` only when the context says a window runs high; with `off` never.
 
-- `router ask gemini "<question>" --files src/a.py:10-80 [--schema f.json]`: a question about files
-  you name (extract, summarise, classify, a second opinion on a design). Only those files leave the
-  machine; secrets and paths outside the repository are refused. The answer comes back clipped.
-- `router delegate codex --verify "<test command>" "<brief>"`: a whole coding task that is fully
-  defined and has a check that proves it (tests, a type check, a build). Codex works in a disposable
-  worktree from HEAD, the router runs the check and gives one retry with its log. Then read
-  `--diff ID`; `--apply ID` puts the change in the working tree, never in a commit; `--discard ID`
-  drops it.
+- `router ask auto --kind summarize --risk low "<question>" --files src/a.py:10-80 [--schema f.json]`: a
+  question about files you can name (extract, summarise, classify, a second opinion on a design). Only those
+  files leave the machine; secrets and paths outside the repository are refused. The answer comes back clipped.
+- `router delegate auto --risk medium --verify "<test command>" "<brief>"`: a whole coding task that is
+  fully defined and has a check that proves it (tests, a type check, a build). Codex works in a disposable
+  worktree from HEAD, the router runs the check and gives one retry with its log. Then read `--diff ID`;
+  `--apply ID` puts the change in the working tree, never in a commit; `--discard ID` drops it.
 
-Let the router pick: `auto` in place of the connector's name chooses the connector, its model and the effort
-from the kind and risk you declare, among the connectors ready now (set up, signed in, not over their quota):
-`router ask auto --kind summarize --risk low "<question>" --files ...`, or
-`router delegate auto --risk medium --verify "<test command>" "<brief>"`. It says its choice on stderr. When no
-connector is ready, or the risk is critical, it refuses: do the work here. `router ask` runs without asking
-permission; `router delegate` always asks, since Codex sees the whole repository.
+`auto` picks the connector, its model and the effort from the kind and risk, among the connectors ready now,
+and says its choice on stderr; `router ask gemini` or `router delegate codex` names one instead. `router ask`
+runs without a permission prompt; `router delegate` always asks, since Codex sees the whole repository.
 
-Do it yourself, or with a Claude subagent, when the task needs this conversation, has no check that
-proves it, touches secrets or production, or is `critical` (refused without `--allow-critical`).
-After two failed checks on the same task, do not relaunch it a third time: rethink the plan or the
-brief, which is where it is usually wrong.
+Do it yourself, or with a Claude subagent, when the risk is high or critical, the task needs this
+conversation or exploring the repository (an `ask` sees only the files named), it has no check that proves
+it, it touches secrets or production, or `auto` refuses. A second opinion from another provider adds to a
+critical review by Claude, never replaces it. After two failed checks on the same task, do not relaunch it a
+third time: rethink the plan or the brief, which is where it is usually wrong.
 
 ## Rules
 

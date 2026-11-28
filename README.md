@@ -20,7 +20,7 @@ this repository ran on Opus for 36 turns and read 3.6M cached tokens: 1.43 USD o
 list price. model-router gives each subagent the model and effort its risk calls for, and learns per
 repository which starts fall short.
 
-It routes Claude subagents; on request it also asks Gemini and delegates tasks to Codex
+It routes Claude subagents, and once Gemini or Codex are set up, has Claude hand them the work that fits: they spend no Claude quota
 ([connectors](docs/connectors.md)). Status: experimental. The start table is an assumption
 ([what is assumed](docs/how-it-decides.md#what-is-assumed)); each repository corrects it with its own
 relaunches.
@@ -99,7 +99,7 @@ The full rules, the step up and who judges: [How it decides](docs/how-it-decides
 
 ## Limits
 
-- **Claude subagents only, by itself.** Gemini and Codex are reached on request, never by the hook
+- **Claude subagents only, by itself.** Gemini and Codex are reached through the `router` command, never by the hook
   ([Connectors](docs/connectors.md)). For a router trained across providers, look at the ones compared in
   [Background](docs/background.md).
 - **Opinions until you measure.** Out of the box, the only numbers to trust are what each subagent

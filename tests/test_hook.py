@@ -67,8 +67,16 @@ def test_session_context_names_connectors_only_when_they_are_set_up(state):
         return routed({"hook_event_name": "SessionStart", "source": "startup"})["hookSpecificOutput"]["additionalContext"]
 
     assert "Other providers" not in context() and "router delegate" not in context()
+    write_config(connectors={"gemini": {}})
+    proactive = context()
+    assert "use them first" in proactive and "router ask auto" in proactive and "router delegate" not in proactive
     write_config(connectors={"codex": {"command": "codex"}})
-    assert "router delegate codex" in context() and "router ask gemini" not in context()
+    assert "router delegate auto" in context() and "high or critical" in context()
+    write_config(delegation="nudge")
+    assert "on request only" in context() and "router delegate codex" in context()
+    write_config(delegation="off")
+    assert "Other providers" not in context()
+    write_config(delegation=None)
     until = clock.now() + timedelta(hours=3)
     limits.record_failure("codex", limits.Probe("rejected", until=until, window="codex"))
     text = context()
