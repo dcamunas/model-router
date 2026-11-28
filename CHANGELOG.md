@@ -2,6 +2,15 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A cell whose model is not available moves to the model below at the effort that makes up for it (the least as
+  capable, else `xhigh`), not at the same effort. Without Fable, agentic work at high risk started on `opus/low`,
+  weaker than the `opus/high` of medium risk; it now starts on `opus/xhigh`, as do agentic and analysis at critical
+  risk. The default judge without Fable stays `opus/xhigh`.
+
 ## [0.30.0] - 2026-11-28
 
 ### Added

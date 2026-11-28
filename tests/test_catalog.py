@@ -74,8 +74,9 @@ def test_available_models_come_from_the_config_else_the_catalogue():
     assert available_models() == ["claude-opus-5-5"]
     with pytest.raises(ValueError):
         parse_models("")
-    # nearest: same effort on the best model below; the first one above when nothing is below
-    assert worker_cell(parse_cell("fable/low"), ["haiku", "sonnet", "opus"]).label == "opus/low"
+    # the best model below, at the least effort as capable (else its highest auto effort); above: the nearest effort
+    assert worker_cell(parse_cell("fable/low"), ["haiku", "sonnet", "opus"]).label == "opus/xhigh"
+    assert worker_cell(parse_cell("opus/low"), ["haiku", "sonnet"]).label == "sonnet/xhigh"
     assert worker_cell(parse_cell("haiku/medium"), ["sonnet", "opus"]).label == "sonnet/medium"
     assert worker_cell(parse_cell("opus/high"), ["opus"]).label == "opus/high"
 

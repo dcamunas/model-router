@@ -65,6 +65,9 @@ A test, when there is one, always comes first and is final when it fails.
   from what a brief says ([risk floors per repository](claude-code.md#risk-floors-per-repository)).
 - A model over its usage limit is not available until the exact reset
   ([usage limits](claude-code.md#usage-limits)): its cells go to the next model, as for a model you lack.
+- A cell whose model you lack goes to the best model below at the least effort as capable as the cell, or at
+  `xhigh` when none is: without Fable, `fable/low` runs as `opus/xhigh`, not `opus/low`, so a higher risk never
+  starts weaker than a lower one. A model of the same tier or above keeps the nearest effort.
 - No cell the router picks on its own is at `max` effort: a `max` cell from a tuning runs at `xhigh`, and
   the plan says so.
 - `router config --min-effort medium` (or `high`) raises every start below it to that effort on its own

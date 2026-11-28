@@ -34,7 +34,7 @@ def test_judge_comes_from_the_config_then_the_default():
     write_config(judge="fable/low")
     assert default_judge().label == "fable/low" and Policy().judge.label == "fable/low"
     write_config(models=["haiku", "sonnet", "opus"])
-    assert default_judge().label == "opus/low"  # fable missing: nearest available model, same effort
+    assert default_judge().label == "opus/xhigh"  # fable missing: the model below, at the effort that makes up for it
     write_config(judge="opus/turbo")
     with pytest.raises(ValueError):
         default_judge()
@@ -57,9 +57,10 @@ def test_policy_falls_back_when_the_table_names_a_missing_model():
     write_config(models=["haiku", "sonnet", "opus"])
     policy = Policy()
     plan = policy.plan(Task(prompt="x", kind="analysis", risk="critical"))  # table says fable/low
-    assert plan.start.label == "opus/medium"  # fable/low -> opus/low, then the critical floor lifts it
-    assert any("fable not available: fable/low -> opus/low" in r for r in plan.rationale)
-    assert any("risk floor critical" in r for r in plan.rationale)
+    assert plan.start.label == "opus/xhigh"  # fable/low is beyond any opus effort: opus at its highest auto effort
+    assert any("fable not available: fable/low -> opus/xhigh" in r for r in plan.rationale)
+    agentic = [policy.plan(Task(prompt="x", kind="agentic", risk=r)).start for r in ("medium", "high")]
+    assert agentic[1].capability >= agentic[0].capability  # a higher risk never starts weaker
     assert policy.verifier_for(plan.start).spec.short != "fable"
     plan = policy.plan(Task(prompt="x", kind="code", risk="critical"))  # floor opus/medium still applies
     assert plan.start.capability >= parse_cell("opus/medium").capability
@@ -93,3 +94,16 @@ def test_the_minimum_effort_comes_from_the_config_and_ignores_bad_values():
     assert Policy().plan(Task(prompt="x", kind="search", risk="medium")).start.label == "sonnet/medium"
     write_config(min_effort="max")  # never chosen on its own
     assert Policy().plan(Task(prompt="x", kind="search", risk="medium")).start.label == "sonnet/low"
+
+
+@pytest.mark.parametrize("models", [None, ["haiku", "sonnet", "opus"], ["haiku", "sonnet"]])
+def test_a_higher_risk_never_starts_weaker(models):
+    from model_router.task import KINDS, RISKS
+
+    if models:
+        write_config(models=models)
+    policy = Policy()
+    for kind in KINDS:
+        cells = [policy.plan(Task(prompt="x", kind=kind, risk=risk)).start for risk in RISKS]
+        for lower, higher in zip(cells, cells[1:], strict=False):
+            assert higher.capability >= lower.capability - 1e-9, (kind, models, lower.label, higher.label)

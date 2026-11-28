@@ -188,8 +188,8 @@ def test_a_tuned_cell_never_runs_below_the_start_it_replaced():
     plain = Policy().plan(Task(prompt="x", kind="review", risk="critical")).start
     tuning = {"name": "repo", "start": {"review": {"critical": {"cell": "fable/low", "base": plain.label}}}}
     plan = Policy(tuning=tuning).plan(Task(prompt="x", kind="review", risk="critical"))
-    assert plan.start.capability >= plain.capability
-    assert any("ignored" in line for line in plan.rationale)
+    assert plan.start.capability >= plain.capability  # fable/low stands in as opus/xhigh: still a raise, kept
+    assert any("fable not available" in line for line in plan.rationale)
 
 
 def test_a_cross_checked_review_is_no_evidence_about_its_start(tmp_path, monkeypatch):

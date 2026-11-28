@@ -180,7 +180,7 @@ def test_a_judge_setting_the_router_cannot_resolve_never_stops_the_routing(state
 def test_without_fable_the_hook_stays_on_available_models():
     write_config(models=["haiku", "sonnet", "opus"])
     updated, record = decided({"prompt": "risk: critical. Analyse the design of the payments migration"})
-    assert updated["model"] == "opus" and record["cell"] == "opus/medium"  # fable/low degraded, then the floor
+    assert updated["model"] == "opus" and record["cell"] == "opus/xhigh"  # fable/low: opus at the effort that makes up for it
     updated, record = decided({"prompt": "risk: critical. Review this design of the payments migration"}, chat_model="opus")
     assert updated["model"] == "opus" and "cross" not in record  # no other model can take the cross-check
 

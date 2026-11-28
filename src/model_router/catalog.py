@@ -293,8 +293,8 @@ def lattice(models: Iterable[str] | None = None, efforts: Iterable[str] | None =
 def worker_cell(cell: Cell, models: Iterable[str] | None = None) -> Cell:
     """Return the cell a worker runs on: `cell` itself when its model is in `models` (the available ones when
     None; an empty list leaves `cell` as it is); otherwise the available model of its tier, else the most
-    capable one below it, else the least capable one above, at the nearest effort that model accepts. A missing
-    Claude model hands its tasks to the next one down.
+    capable one below it, else the least capable one above. A missing Claude model hands its tasks to the next one
+    down at the effort that makes up for it (`_matching`); a model of its tier or above keeps the nearest effort.
     """
     avail = [resolve_model(m) for m in (available_models() if models is None else models)]
     if cell.model in avail or not avail:
@@ -303,7 +303,21 @@ def worker_cell(cell: Cell, models: Iterable[str] | None = None) -> Cell:
     same = [spec for spec in specs if spec.tier == cell.tier]
     below = [spec for spec in specs if spec.tier < cell.tier]
     chosen = same[0] if same else (below[-1] if below else specs[0])
+    if chosen.tier < cell.tier:
+        return _matching(cell, chosen)
     return Cell(chosen.id, nearest_effort(cell.effort, chosen.efforts))
+
+
+def _matching(cell: Cell, lower: ModelSpec) -> Cell:
+    """Return the cell of a lower-tier model that stands in for `cell`: its least effort as capable as `cell`, else its
+    highest effort the router chooses on its own. Keeping the effort would make a high-risk start weaker than the
+    medium-risk one (fable/low became opus/low, below opus/high).
+    """
+    efforts = [e for e in AUTO_EFFORTS if e in lower.efforts]
+    for effort in efforts:
+        if Cell(lower.id, effort).capability >= cell.capability - EPSILON:
+            return Cell(lower.id, effort)
+    return Cell(lower.id, efforts[-1] if efforts else nearest_effort(cell.effort, lower.efforts))
 
 
 def nearest_effort(effort: str, accepted: tuple[str, ...]) -> str:
