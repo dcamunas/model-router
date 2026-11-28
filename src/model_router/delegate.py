@@ -141,6 +141,7 @@ def _log_decision(meta: dict[str, Any], *, accepted: bool) -> None:
                 "at": clock.now().isoformat(timespec="seconds"),
                 "delegation": meta["id"],
                 "connector": meta["connector"],
+                "model": meta.get("model"),
                 "accepted": accepted,
             },
         )

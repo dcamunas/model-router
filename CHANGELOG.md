@@ -2,6 +2,14 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `router stats` showed every Codex model row with the connector's apply/discard verdicts. A verdict now records
+  its model and counts on that model's row, so the accepted share tells the models apart; an older verdict, with no
+  model, counts on the model-less row only.
+
 ## [0.31.0] - 2026-11-28
 
 ### Added

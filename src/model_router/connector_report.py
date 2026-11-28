@@ -155,21 +155,33 @@ def _row(label: str, model: str, runs: list[dict[str, Any]], decided: list[bool]
     ]
 
 
+UNNAMED_MODELS = ("?", "default")  # the model column of runs recorded before connectors named their model
+
+
+def _verdicts_for(verdicts: dict[tuple[str, str | None], list[bool]], connector: str, model: str) -> list[bool] | None:
+    """Return the apply/discard verdicts of one model row. A verdict recorded before 0.32 names no model: it counts
+    on the connector's model-less row only, never repeated on every row.
+    """
+    own = verdicts.get((connector, model), [])
+    if model in UNNAMED_MODELS:
+        own = own + verdicts.get((connector, None), [])
+    return own or None
+
+
 def stats_text() -> str | None:
     """Return the per-connector and model table of `router stats`, or None when connectors.jsonl has no entries."""
     records = read_jsonl(home() / base.LOG_FILE)
     if not records:
         return None
     runs = [r for r in records if _is_run(r)]
-    verdicts: dict[str, list[bool]] = {}
+    verdicts: dict[tuple[str, str | None], list[bool]] = {}  # by (connector, model); model None: an older record
     for r in records:
         if not _is_run(r) and isinstance(r.get("accepted"), bool):
-            verdicts.setdefault(str(r.get("connector")), []).append(r["accepted"])
+            verdicts.setdefault((str(r.get("connector")), r.get("model")), []).append(r["accepted"])
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for r in runs:
         groups.setdefault((str(r.get("connector")), str(r.get("model") or "?")), []).append(r)
-    # accepted records name a connector, not a model: each of its model rows shows the connector's verdicts
-    rows = [_row(c, m, g, verdicts.get(c)) for (c, m), g in sorted(groups.items())]
+    rows = [_row(c, m, g, _verdicts_for(verdicts, c, m)) for (c, m), g in sorted(groups.items())]
     return "Connectors (verify: passed/failed/unverified; accepted: of the delegations decided; tokens: in+out+cache)\n" + table(
         ["connector", "model", "calls", "errors", "verify p/f/u", "accepted", "tokens", "cost USD", "median s"], rows
     )

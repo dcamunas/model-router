@@ -203,6 +203,7 @@ def test_apply_changes_the_working_tree_only(repo, monkeypatch, capsys):
     assert meta_of(did)["status"] == "applied"
     decision = [json.loads(x) for x in (home() / base.LOG_FILE).read_text().splitlines()][-1]
     assert decision["accepted"] is True and decision["delegation"] == did
+    assert decision["model"] == meta_of(did)["model"]  # the verdict names its model, for per-model stats
 
 
 def test_apply_refuses_a_failed_one_unless_forced(repo, monkeypatch, capsys):

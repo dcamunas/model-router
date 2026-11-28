@@ -202,7 +202,8 @@ router config --delegate-at off    # never ask
   `not available (what to set)`. A spent quota adds `; quota held until <time>`. `--live` makes each available
   connector answer one `ask`.
 - `router stats` ends with a table per connector and model: calls, errors, checks passed/failed/unverified,
-  delegations accepted of those decided, tokens, cost and median seconds.
+  delegations accepted of those decided (per model since 0.32; an older verdict counts on the model-less row),
+  tokens, cost and median seconds.
 - `router usage` ends with where the period's tokens went: main chat, Claude subagents and connectors, as shares.
   It is the baseline to see what delegating saves.
 - A connector's spent quota is kept in `limits.json` under its own name, apart from the Claude models' limits, and

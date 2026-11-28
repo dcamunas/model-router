@@ -148,13 +148,17 @@ def test_stats_tables_connectors(capsys):
         _run(now, delegation="d1", verify="passed"),
         _run(now, delegation="d2", verify="failed", cost_usd=None, seconds=4.0),
         _run(now, error="failed", seconds=3.0),
-        {"at": now.isoformat(), "delegation": "d1", "connector": "codex", "accepted": True},
-        {"at": now.isoformat(), "delegation": "d2", "connector": "codex", "accepted": False},
+        {"at": now.isoformat(), "delegation": "d1", "connector": "codex", "model": "gpt-x", "accepted": True},
+        {"at": now.isoformat(), "delegation": "d2", "connector": "codex", "model": "gpt-x", "accepted": False},
+        _run(now, model="gpt-y"),
+        {"at": now.isoformat(), "delegation": "d3", "connector": "codex", "model": "gpt-y", "accepted": True},
+        _run(now, model="default"),
+        {"at": now.isoformat(), "delegation": "d0", "connector": "codex", "accepted": False},  # before 0.32: no model
     )
     main(["stats"])
-    out = capsys.readouterr().out
-    line = next(ln for ln in out.splitlines() if ln.startswith("codex"))
-    assert line.split() == ["codex", "gpt-x", "3", "1", "1/1/0", "1/2", "450", "$1.00", "3.0"]
+    rows = {ln.split()[1]: ln.split() for ln in capsys.readouterr().out.splitlines() if ln.startswith("codex")}
+    assert rows["gpt-x"] == ["codex", "gpt-x", "3", "1", "1/1/0", "1/2", "450", "$1.00", "3.0"]
+    assert rows["gpt-y"][5] == "1/1" and rows["default"][5] == "0/1"  # each model its own verdicts
 
 
 def test_stats_shows_a_dash_when_no_cost_is_known(capsys):
