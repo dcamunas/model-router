@@ -227,6 +227,11 @@ def offered_models(home: Path) -> list[str]:
     """Return the models the CLI lists for this account, in its own order (`priority`), without the hidden ones;
     empty when it has not fetched the list yet or the file is not the shape known.
     """
+    return [str(m["slug"]) for m in offered_entries(home)]
+
+
+def offered_entries(home: Path) -> list[dict[str, Any]]:
+    """Return the CLI's entries of the models it lists for this account (slug, description...), in its own order."""
     try:
         data = json.loads((home / MODELS_CACHE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -238,7 +243,7 @@ def offered_models(home: Path) -> list[str]:
         value = entry.get("priority")
         return value if isinstance(value, int) else 99
 
-    return [str(m["slug"]) for m in sorted(shown, key=priority)]
+    return sorted(shown, key=priority)
 
 
 def _parse_events(stdout: str) -> _Events:

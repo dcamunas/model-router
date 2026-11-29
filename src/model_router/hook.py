@@ -52,7 +52,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any  # Any: hook events and log records are decoded JSON
 
-from . import clock, connectors, floors, limits, natives, nudge
+from . import clock, connectors, floors, inventory, limits, natives, nudge
 from .agents import unpinned
 from .catalog import MODELS, SHORT_TO_ID, Cell, lattice, parse_cell, spec_for, worker_cell
 from .classify import classify_rules, read_only
@@ -356,6 +356,8 @@ def _session_start(event: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}
     raised = _tune(event)
     _share(event)
+    with contextlib.suppress(Exception):  # a discovery that cannot start never stops a session
+        inventory.refresh_in_background()
     notices = ["router: " + "; ".join(raised) + " (`router project` shows why; `--reset` undoes it)"] if raised else []
     notices += _natives()
     if notices and not quiet():

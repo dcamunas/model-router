@@ -50,6 +50,9 @@ router config --min-effort medium
 router ask auto --kind summarize --risk low "Summarise the changes" --files CHANGELOG.md
 router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run flag"
 
+# The models each connector offers this account, checked, and the role each plays in auto (--refresh: check now)
+router inventory --refresh
+
 # Release one hold (a Claude model, a connector, or one model of a connector), as `router limits` lists it
 router limits --forget gemini/gemini-4-neon
 

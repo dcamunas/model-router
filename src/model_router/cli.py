@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -28,6 +29,7 @@ from . import (
     connectors,
     delegate,
     floors,
+    inventory,
     limits,
     natives,
     nudge,
@@ -64,6 +66,7 @@ from .paths import (
     is_child,
     logging_on,
     read_config,
+    read_json,
     read_jsonl,
     write_config,
 )
@@ -371,6 +374,33 @@ def _cmd_project(args: argparse.Namespace) -> int:
         print(f"applied: {projects.apply(project, proposals)}")
     elif proposals:
         print("`router project --apply` applies them; a start that fails here too is raised on its own at session start")
+    return 0
+
+
+def _cmd_inventory(args: argparse.Namespace) -> int:
+    state = inventory.refresh() if args.refresh else read_json(home() / inventory.INVENTORY_FILE)
+    names = [n for n in connectors.configured() if n in inventory.DISCOVER]
+    if not names:
+        print("no connector set up (`router config --connector NAME`)")
+        return 0
+    for name in names:
+        entry = state.get(name) or {}
+        if not entry.get("roles"):
+            why = entry.get("error") or "not discovered yet: `router inventory --refresh`"
+            print(f"{name}: {why}")
+            continue
+        when = time.strftime("%d/%m/%Y %H:%M", time.localtime(float(entry.get("at") or 0)))
+        roles = entry["roles"]
+        print(f"{name} (checked {when}): " + " · ".join(f"{r} {roles[r]}" for r in inventory.ROLES if r in roles))
+        said = {"ok": "answers", "no_quota": "no quota on this account", "missing": "not offered to this account"}
+        said["busy"] = "busy now (kept usable)"
+        rows = [
+            [m["model"], f"{m['rank']:g}" + (" legacy" if m.get("legacy") else ""), said.get(m.get("probe") or "", "not probed")]
+            for m in entry.get("models") or []
+        ]
+        print(table(["model", "rank", "this account"], rows))
+        if entry.get("error"):
+            print(f"  last refresh failed: {entry['error']}")
     return 0
 
 
@@ -1061,6 +1091,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sl.add_argument("--forget", metavar="KEY", help="release one hold, as listed (a model, or a connector's name or name/model)")
     sl.set_defaults(func=_cmd_limits)
+
+    si = sub.add_parser(
+        "inventory",
+        help="the models each connector offers this account, checked, and the role each plays in auto "
+        "(the session start refreshes it weekly in the background)",
+    )
+    si.add_argument("--refresh", action="store_true", help="ask the connectors now (Gemini: a one-word call per model probed)")
+    si.set_defaults(func=_cmd_inventory)
 
     sa = sub.add_parser(
         "agents",

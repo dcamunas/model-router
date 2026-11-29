@@ -45,6 +45,8 @@ Only when you set one up ([Connectors](connectors.md)), and only when you or Cla
   a secret (`.env`, keys, certificates, credentials) and paths outside the repository are refused first.
 - `router delegate` gives Codex a worktree: a copy of the repository at `HEAD`. Codex reads what it needs from it,
   and OpenAI receives what it reads. Do not delegate in a repository whose files must not leave your machine.
+- `router inventory`, weekly from the session start, lists Gemini's models and asks a few of them "Reply with OK."
+  to see which your key can use; it sends nothing of yours. For Codex it only reads the CLI's own model list.
 - Gemini gets a key of your own from `GEMINI_API_KEY` or the keychain; the key goes in one header and is never
   written to disk, a log or an error. Codex starts with a clean environment: your other variables are not passed.
 - `connectors.jsonl` in the router's state folder keeps numbers and hashes only: the connector, model, tokens, cost,

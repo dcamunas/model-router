@@ -289,3 +289,14 @@ def test_registry_builds_the_connector(state):
     built = connectors.get("gemini", {"model": "gemini-4-neon"})
     assert isinstance(built, GeminiConnector) and built.model == "gemini-4-neon"
     assert built.name == "gemini" and built.access == "api" and built.capabilities == {"ask", "schema"}
+
+
+def test_probe_tells_what_this_key_can_use():
+    assert connector(answer())[0].probe("gemini-4-hydrogen") == "ok"
+    zero = failure(429, "RESOURCE_EXHAUSTED", "Quota exceeded ... limit: 0, model: gemini-4-neon")
+    assert connector(zero)[0].probe("gemini-4-neon") == "no_quota"
+    assert base.limited_until("gemini", "gemini-4-neon") is not None  # held, as an ask would hold it
+    assert connector(failure(404, "NOT_FOUND", "no longer available"))[0].probe("gemini-2.5-flash") == "missing"
+    assert connector(failure(429, "RESOURCE_EXHAUSTED", "per minute"))[0].probe("gemini-3.6-flash") == "busy"
+    with pytest.raises(base.ConnectorError):
+        connector(failure(403, "PERMISSION_DENIED", "bad key"))[0].probe("gemini-4-hydrogen")

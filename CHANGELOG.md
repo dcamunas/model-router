@@ -2,6 +2,17 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `router inventory`: the models each connector set up offers this account, checked, and the role (`low`, `medium`,
+  `high`) each plays in `auto`, instead of a fixed table. Gemini's models are listed live, ranked by price and
+  probed with a one-word call until each end has one that answers; Codex's come from the CLI's list for the
+  account, ranked by their description. The session start refreshes it in the background once a week, or sooner
+  when a role's model goes over its quota, and never waits for it. On a free Gemini key it finds what was found by
+  hand: hydrogen for medium and high, 3.1-flash-lite for low, no quota on neon, carbon and argon.
+
 ## [0.31.1] - 2026-11-28
 
 ### Fixed

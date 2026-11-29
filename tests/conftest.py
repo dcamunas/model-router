@@ -7,6 +7,7 @@ def _own_profile(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path_factory.mktemp("profile")))
     monkeypatch.delenv("MODEL_ROUTER_CHILD", raising=False)  # a suite run from a router-started session
     monkeypatch.setenv("CODEX_HOME", str(tmp_path_factory.mktemp("codex")))  # nor the machine's Codex sign-in and caches
+    monkeypatch.setenv("MODEL_ROUTER_NO_DISCOVERY", "1")  # nor start a background discovery against real accounts
 
 
 @pytest.fixture(autouse=True)

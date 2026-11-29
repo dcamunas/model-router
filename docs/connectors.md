@@ -160,22 +160,50 @@ router delegate auto --risk medium --verify "uv run pytest -q" "Add a --dry-run 
 
 | Task | Connector | Model | Effort |
 |---|---|---|---|
-| `ask`, low or medium risk | Gemini, else Codex | the connector's own (Gemini: gemini-4-hydrogen) | the higher of the kind's and the risk's |
-| `ask`, high risk | Gemini, else Codex | Gemini: gemini-4-neon; Codex: gpt-5.6-terra | as above |
-| `delegate` (kind code or agentic), low or medium risk | Codex | its own | the risk's |
-| `delegate`, high risk | Codex | gpt-5.6-terra | high |
+| `ask`, low risk | Gemini, else Codex | the connector's `low` role | the higher of the kind's and the risk's |
+| `ask`, medium risk | Gemini, else Codex | its `medium` role | as above |
+| `ask`, high risk | Gemini, else Codex | its `high` role | as above |
+| `delegate` (kind code or agentic) | Codex | its role for the risk | the risk's |
 | critical, or nothing ready | none: it refuses, and the work stays in Claude | | |
+
+### Each account's models: `router inventory`
+
+The roles come from what **your** account offers, not from a fixed list: a free Gemini key lacks models a paid one
+has, and each ChatGPT plan lists its own Codex models. The session start checks it in the background once a week,
+or sooner when a role's model goes over its quota, and never makes the session wait:
+
+- **Gemini** lists its models live. The text models with a known price are ranked by output price, the closest
+  proxy for capability, and probed with a one-word call ("Reply with OK.", no file, no prompt of yours) from the
+  strongest down and the cheapest up, until each end has a model that answers. A tier with no quota is held a week;
+  a model busy at that moment stays usable.
+- **Codex** keeps its account's list in `models_cache.json`. Probing it would spend the plan, so its description
+  ranks it: fast, easier or simpler is light; balanced or agentic, the middle; frontier or complex, strong. A
+  legacy model loses every tie.
+- **Roles**: `high` is the strongest model that works, `low` the lightest, `medium` the connector's own default
+  when it works, else the one in between.
+
+```
+$ router inventory
+gemini (checked 29/11/2026 12:12): low gemini-3.1-flash-lite · medium gemini-4-hydrogen · high gemini-4-hydrogen
+gemini-4-hydrogen       7.5  answers
+gemini-4-neon            15  no quota on this account
+codex (checked 29/11/2026 12:12): low gpt-6-luna · medium gpt-6-luna · high gpt-5.6-terra
+```
+
+`router inventory --refresh` checks now, after a plan change. Before the first check, `auto` uses the table in
+`auto.py` (Gemini high gemini-4-neon, Codex high gpt-5.6-terra, the connector's own model below). A model with no
+price in `connectors/prices.py` is not ranked: add it with `connectors.gemini.prices` in config.json.
 
 The kind's effort: low for classify, extract, summarize and chat; medium for search, write, code and agentic; high
 for review and analysis. A `--model` or `--effort` you pass wins over the table. The choice is said on stderr
-(`router: auto: analysis/high -> gemini/gemini-4-neon, effort high`). `connectors.<name>.auto_models` in config.json,
-`{"low": "...", "medium": "...", "high": "..."}`, replaces the table's models for that connector.
+(`router: auto: analysis/high -> gemini/gemini-4-hydrogen, effort high`). `connectors.<name>.auto_models` in
+config.json, `{"low": "...", "medium": "...", "high": "..."}`, replaces the roles for that connector.
 
-When the table's model is over its quota, `auto` uses the connector's own model instead, in the same call: on a
-free Gemini key, a high-risk question tries gemini-4-neon once, finds no quota, and from then on (until the daily
-reset) goes straight to gemini-4-hydrogen.
+When a role's model is over its quota, `auto` uses the connector's own model instead, in the same call, and the
+next session start discovers the roles again.
 
-The table is an assumption, like the Claude start table, until real runs correct it.
+The ranking is an assumption (price and description stand for capability), like the Claude start table, until
+real runs correct it.
 
 Inside the `router` skill, `router ask` runs without a permission prompt (the skill's `allowed-tools`); `router
 delegate` always asks, since Codex sees the whole worktree.

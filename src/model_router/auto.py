@@ -8,16 +8,17 @@ Like the start table of the Claude subagents, this table is an assumption until 
 - A delegated task (`delegate`) is code or agentic work, and goes to Codex with the effort of its risk.
 - Critical work is never picked here: it stays in Claude, where a second model can cross-check it.
 
-A connector is a candidate only when config.json sets it up, it is available (installed, signed in or with its
-key) and not over its quota. `connectors.<name>.auto_models` in config.json, `{"low": m, "medium": m, "high": m}`,
-replaces the models of the table for that connector.
+The models come first from what this account offers, discovered and probed (`inventory.py`); the table below is the
+fallback until the first discovery. A connector is a candidate only when config.json sets it up, it is available
+(installed, signed in or with its key) and not over its quota. `connectors.<name>.auto_models` in config.json,
+`{"low": m, "medium": m, "high": m}`, replaces both for that connector.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import connectors, limits
+from . import connectors, inventory, limits
 from .connectors.base import limited_until
 
 EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh")
@@ -72,10 +73,15 @@ def _ready(name: str) -> tuple[bool, str]:
 
 
 def _model(name: str, risk: str) -> str | None:
-    """Return the model of the table for `name` at `risk`, config.json's `auto_models` first."""
+    """Return the model for `name` at `risk`: config.json's `auto_models` first, then the role this account's
+    inventory gives (`inventory.py`), then the table, for a connector not discovered yet.
+    """
     own = connectors.settings(name).get("auto_models")
     if isinstance(own, dict) and isinstance(own.get(risk), str):
         return own[risk]
+    found = inventory.roles(name)
+    if found:
+        return found.get(risk)
     return MODELS.get(name, {}).get(risk)
 
 

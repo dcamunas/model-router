@@ -47,6 +47,11 @@ BLOCKED_FINISHES: frozenset[str] = frozenset(
     {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT"}
 )
 RETRY_DELAY = re.compile(r"^(\d+(?:\.\d+)?)s$")
+PROBE_BODY: dict[str, Any] = {  # Any: the JSON body
+    "contents": [{"role": "user", "parts": [{"text": "Reply with OK."}]}],
+    "generationConfig": {"maxOutputTokens": 16},
+}
+PROBE_TIMEOUT = 20.0
 HTTP_KINDS: dict[int, str] = {
     400: "invalid",
     401: "auth",
@@ -207,6 +212,31 @@ class GeminiConnector:
             token = str(page.get("nextPageToken") or "")
             if not token:
                 return sorted(found - {""})
+
+    def probe(self, model: str) -> str:
+        """Ask `model` for one word to learn whether this key can use it: `ok`; `no_quota`, its tier has none (held a
+        week, as an `ask` would); `missing`, not offered to this key; `busy`, spent for now or down, so it may work
+        later. A probe is not logged as a run: it is not work.
+
+        Raises:
+            ConnectorError: no key, or the key itself refused (`auth`).
+        """
+        key = self.api_key()
+        if key is None:
+            raise ConnectorError("unavailable", KEY_HINT)
+        url = f"{self.base_url}/models/{urllib.parse.quote(model, safe='')}:generateContent"
+        try:
+            self._call(url, PROBE_BODY, key, PROBE_TIMEOUT)
+        except ConnectorError as exc:
+            if exc.kind == "limited" and NO_FREE_QUOTA in exc.message:
+                base.note_limit(self.name, ConnectorError("limited", exc.message, until=clock.now() + NO_QUOTA_HOLD, model=model))
+                return "no_quota"
+            if exc.kind == "invalid":
+                return "missing"
+            if exc.kind in ("limited", "unavailable", "timeout", "failed"):
+                return "busy"
+            raise
+        return "ok"
 
     def run(self, request: Request) -> Result:
         """Ask the model and return its answer, or the error in the Result."""
