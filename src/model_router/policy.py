@@ -1,8 +1,8 @@
 """Routing policy: which cell starts a task. Everything is a table you can read and edit, and a project's tuning
 (`projects.py`) moves a start cell where its subagents keep failing. A critical review that would run on the chat's
-own model moves to the judge cell (opus/xhigh unless configured) on another model, so the check stays a cross-check
-between models. The judge does not have to outrank the worker: it has to be independent and good enough, and it
-never thinks above `xhigh`.
+own model moves to the judge cell (the strongest available model at xhigh unless configured) on another model, so
+the check stays a cross-check between models. The judge does not have to outrank the worker: it has to be
+independent and good enough, and it never thinks above `xhigh`.
 """
 
 from __future__ import annotations
@@ -17,10 +17,12 @@ from .catalog import (
     EFFORTS,
     MODELS,
     Cell,
+    available_models,
     lattice,
     listed_models,
     nearest_effort,
     parse_cell,
+    resolve_model,
     unknown_listed,
     worker_cell,
 )
@@ -48,7 +50,9 @@ DEFAULT_MIN_EFFORT = "low"
 # How much checking each risk calls for; a review at `full` gets the cross-check of the hook (`hook._cross_review`).
 VERIFY_BY_RISK: dict[str, str] = {"low": "none", "medium": "none", "high": "light", "critical": "full"}
 
-DEFAULT_JUDGE = "opus/xhigh"  # the cross-check judge unless `judge` in config.json says otherwise
+# The cross-check judge is the most capable model the user has available, at JUDGE_MAX_EFFORT, unless `judge` in
+# config.json names one: no model is fixed here, so an account with a stronger model gets it, and one without gets
+# the best it has.
 JUDGE_MAX_EFFORT = "xhigh"  # a judge reads and decides; thinking above this on a verdict is cost, not accuracy
 
 
@@ -93,12 +97,19 @@ def models_note() -> str | None:
 
 
 def default_judge_cell(models: Iterable[str] | None = None) -> Cell:
-    """Return DEFAULT_JUDGE on the nearest model this installation has, whatever the settings say."""
-    return _cap_effort(worker_cell(parse_cell(DEFAULT_JUDGE), models))
+    """Return the strongest model among `models` (the available ones when None) at the judge's top effort, whatever
+    the settings say. A model over its usage limit is not among the available ones, so the judge steps down to the
+    next until its window resets.
+    """
+    avail = [resolve_model(m) for m in (available_models() if models is None else models)]
+    if not avail:
+        avail = list(MODELS)
+    top = max(avail, key=lambda m: (MODELS[m].tier, m))
+    return _at(top, JUDGE_MAX_EFFORT)
 
 
 def default_judge(models: Iterable[str] | None = None) -> Cell:
-    """Return the configured judge cell: `judge` in config.json, else DEFAULT_JUDGE;
+    """Return the configured judge cell: `judge` in config.json, else the strongest available model;
     its effort is capped at JUDGE_MAX_EFFORT and its model replaced by the nearest one in `models` (the
     available models when None) when this installation lacks it.
 
@@ -106,7 +117,9 @@ def default_judge(models: Iterable[str] | None = None) -> Cell:
         UnknownModelError: the configured model is not in the catalogue.
         ValueError: the configured effort does not exist.
     """
-    raw = read_config().get("judge") or DEFAULT_JUDGE
+    raw = read_config().get("judge")
+    if not raw:
+        return default_judge_cell(models)
     return _cap_effort(worker_cell(parse_cell(str(raw)), models))
 
 

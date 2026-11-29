@@ -172,7 +172,7 @@ def test_an_old_config_naming_unknown_models_never_stops_the_router(tmp_path, mo
     assert len(available_models()) == 4  # only unknown names listed: every Claude model instead of none
     assert main(["plan", "review the payment code", "--risk", "high"]) == 0
     out = capsys.readouterr().out
-    assert "judge setting cannot be used" in out and "opus/xhigh instead" in out
+    assert "judge setting cannot be used" in out and "fable/xhigh instead" in out
 
 
 def test_an_unreadable_transcript_is_not_measured_as_zero(tmp_path):

@@ -116,7 +116,7 @@ def test_config_shows_and_sets_the_models_the_judge_and_the_reader(home, capsys)
     assert main(["config"]) == 0
     out = capsys.readouterr().out
     assert f"Claude profile: {claude_profile()}" in out and "haiku, sonnet, opus, fable" in out
-    assert "judge for critical reviews on the chat's model: opus/xhigh (default)" in out
+    assert "judge for critical reviews on the chat's model: fable/xhigh (the strongest model available)" in out
     assert "read-only agent for reading tasks: on" in out
     assert main(["config", "--models", "haiku, opus", "--lean", "off"]) == 0
     assert json.loads((home / "config.json").read_text()) == {"models": ["haiku", "opus"], "lean": False}

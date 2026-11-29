@@ -70,7 +70,7 @@ from .paths import (
     read_jsonl,
     write_config,
 )
-from .policy import DEFAULT_JUDGE, DEFAULT_MIN_EFFORT, FLOOR, Policy, configured_min_effort, default_judge
+from .policy import DEFAULT_MIN_EFFORT, FLOOR, Policy, configured_min_effort, default_judge
 from .subagents import LOG_FILE as SUBAGENT_LOG
 from .subagents import finalize as finalize_subagents
 from .subagents import load as load_subagents
@@ -999,7 +999,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
     cfg = read_config()
     print(f"Claude profile: {claude_profile()}")
     print(f"available models: {', '.join(MODELS[m].short for m in configured_models())}")
-    print(f"judge for critical reviews on the chat's model: {cfg.get('judge') or DEFAULT_JUDGE + ' (default)'}")
+    judge = cfg.get("judge") or f"{default_judge()} (the strongest model available)"
+    print(f"judge for critical reviews on the chat's model: {judge}")
     print(f"minimum effort of a start cell: {configured_min_effort()}")
     limit = nudge.threshold()
     print(f"delegation to the connectors: {connectors.delegation()}")

@@ -18,23 +18,29 @@ def test_start_cell_follows_kind_and_risk():
 def test_the_cross_check_judge_is_the_fixed_judge_on_another_model_than_the_worker():
     cells = lattice()
     v = choose_verifier(parse_cell("sonnet/medium"), cells=cells)
-    assert v is not None and v.label == "opus/xhigh"  # the default judge
+    assert v is not None and v.label == "fable/xhigh"  # the default judge: the strongest model available
     v = choose_verifier(parse_cell("fable/xhigh"), cells=cells)
-    assert v is not None and v.label == "opus/xhigh"  # a judge does not have to outrank the worker
-    v = choose_verifier(parse_cell("opus/low"), cells=cells)
-    assert v is not None and v.label == "fable/low"  # worker on the judge's model: next model up, low effort
+    assert v is not None and v.label == "opus/xhigh"  # worker on the judge's model: the model below, at its effort
+    v = choose_verifier(parse_cell("opus/low"), cells=cells, judge=parse_cell("opus/xhigh"))
+    assert v is not None and v.label == "fable/low"  # a pinned Opus judge, worker on it: next model up, low effort
     v = choose_verifier(parse_cell("opus/low"), cells=cells, judge=parse_cell("fable/max"))
     assert v is not None and v.label == "fable/xhigh"  # an explicit judge is capped at xhigh
+    v = choose_verifier(parse_cell("sonnet/low"), cells=[c for c in cells if c.model != parse_cell("fable/low").model])
+    assert v is not None and v.label == "opus/xhigh"  # without Fable the strongest is Opus
 
 
 def test_judge_comes_from_the_config_then_the_default():
-    assert default_judge().label == "opus/xhigh"
+    assert default_judge().label == "fable/xhigh"  # the strongest model of the account, not a named one
     write_config(judge="sonnet/max")
     assert default_judge().label == "sonnet/xhigh"  # capped at xhigh
     write_config(judge="fable/low")
     assert default_judge().label == "fable/low" and Policy().judge.label == "fable/low"
     write_config(models=["haiku", "sonnet", "opus"])
-    assert default_judge().label == "opus/xhigh"  # fable missing: the model below, at the effort that makes up for it
+    assert default_judge().label == "opus/xhigh"  # fable missing: the strongest left
+    write_config(models=["haiku", "sonnet"])
+    assert default_judge().label == "sonnet/xhigh"
+    write_config(models=["haiku", "sonnet", "opus"], judge="fable/low")
+    assert default_judge().label == "opus/xhigh"  # a pinned judge the account lacks: the nearest model it has
     write_config(judge="opus/turbo")
     with pytest.raises(ValueError):
         default_judge()
