@@ -41,7 +41,8 @@ every call and delegation goes to `connectors.jsonl` (its check, whether you app
 - **Key.** From `GEMINI_API_KEY`, else on macOS from the keychain item `gemini-api-key`. The settings `key_env` and
   `keychain_service` rename those two places. The key goes out in one request header and is never stored, logged
   or put in an error message.
-- **Model.** `gemini-4-hydrogen` by default, which has a free tier. `--model` or the `model` setting changes it.
+- **Model.** None is fixed: by default the `medium` role [`router inventory`](#each-accounts-models-router-inventory)
+  finds for your key, discovered the first time it is needed. `--model` or the `model` setting pins one.
 - **Only `ask`.** `router delegate gemini` is refused: a delegated task needs a working copy, which is Codex's job.
 - **Schema.** `--schema FILE` asks for JSON that validates against it, and the answer is printed as JSON. An answer
   that is not JSON is retried once.
@@ -119,11 +120,11 @@ changed, nothing of that delegation is kept. A delegation id must look like `202
 Nothing is on until `router config --connector NAME` names it.
 
 ```bash
-# Gemini: the key is in GEMINI_API_KEY or the keychain, not here
-router config --connector gemini model=gemini-4-hydrogen effort=medium
+# Gemini: the key is in GEMINI_API_KEY or the keychain, not here; no model: the inventory picks per role
+router config --connector gemini effort=medium
 
-# Codex on a ChatGPT plan; models is a comma list
-router config --connector codex model=gpt-6.1-terra models=gpt-6.1-terra,gpt-6.2-sol
+# Codex on a ChatGPT plan: its models come from the plan; model=<name> pins one
+router config --connector codex
 
 # Codex with an API key, and the variables the --verify check may keep
 router config --connector codex access=api verify_env=UV_CACHE_DIR
@@ -190,9 +191,10 @@ gemini-4-neon            15  no quota on this account
 codex (checked 29/11/2026 12:12): low gpt-6-luna · medium gpt-6-luna · high gpt-5.6-terra
 ```
 
-`router inventory --refresh` checks now, after a plan change. Before the first check, `auto` uses the table in
-`auto.py` (Gemini high gemini-4-neon, Codex high gpt-5.6-terra, the connector's own model below). A model with no
-price in `connectors/prices.py` is not ranked: add it with `connectors.gemini.prices` in config.json.
+`router inventory --refresh` checks now, after a plan change. No model name is written in the router's code: the
+first time a role is needed and there is no inventory yet, it is discovered then (about twenty seconds, once). A
+Gemini model with no price in `connectors/prices.py` is not ranked: add it with `connectors.gemini.prices` in
+config.json. The example above is one free key's result; yours will differ.
 
 The kind's effort: low for classify, extract, summarize and chat; medium for search, write, code and agentic; high
 for review and analysis. A `--model` or `--effort` you pass wins over the table. The choice is said on stderr

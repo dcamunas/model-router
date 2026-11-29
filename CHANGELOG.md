@@ -13,6 +13,12 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
   when a role's model goes over its quota, and never waits for it. On a free Gemini key it finds what was found by
   hand: hydrogen for medium and high, 3.1-flash-lite for low, no quota on neon, carbon and argon.
 
+### Changed
+
+- No connector model is named in the code any more: `auto`'s fixed table and Gemini's default model are gone. With
+  no `model` set, every role comes from the account's inventory, discovered the first time it is needed; a test
+  fails if a model name comes back outside the price list.
+
 ## [0.31.1] - 2026-11-28
 
 ### Fixed

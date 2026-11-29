@@ -1,14 +1,17 @@
 """`auto`: the connector, model and effort picked from the kind and risk, only among connectors ready now."""
 
+import json
 from datetime import timedelta
 
 import pytest
 
-from model_router import auto, clock, connectors, limits
+from model_router import auto, clock, connectors, inventory, limits
 from model_router.catalog import Usage
 from model_router.cli import main
 from model_router.connectors.base import Result
-from model_router.paths import write_config
+from model_router.paths import home, write_config
+
+STRONG = {"gemini": "gemini-4-neon", "codex": "gpt-5.6-terra"}
 
 
 class Fake:
@@ -32,6 +35,10 @@ def fakes(state, monkeypatch):
     made["codex"].capabilities = frozenset({"ask", "delegate", "schema"})
     monkeypatch.setattr(connectors, "get", lambda name, options=None: made[name])
     write_config(connectors={"gemini": {}, "codex": {}})
+    # a made-up account's inventory: a strong model for high risk, the connector's own below
+    inventory_file = home() / inventory.INVENTORY_FILE
+    inventory_file.parent.mkdir(parents=True, exist_ok=True)
+    inventory_file.write_text(json.dumps({n: {"at": 1.0, "roles": {"high": STRONG[n]}} for n in STRONG}))
     return made
 
 

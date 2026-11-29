@@ -76,8 +76,9 @@ def _key(monkeypatch):
 
 def connector(*items, settings=None, **kwargs) -> tuple[GeminiConnector, Opener]:
     opener = Opener(*items)
+    settings = {"model": "gemini-4-hydrogen", **(settings or {})}  # pinned: these tests are not about discovery
     kwargs.setdefault("sleep", lambda _seconds: None)
-    return GeminiConnector(settings or {}, opener=opener, **kwargs), opener
+    return GeminiConnector(settings, opener=opener, **kwargs), opener
 
 
 def test_success_maps_text_usage_cost_and_request(state, tmp_path):

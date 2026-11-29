@@ -12,10 +12,11 @@ can really use, and gives them their roles:
   ranks it (fast, easier, simpler: light; balanced, agentic: middle; frontier, complex: strong); a legacy model
   loses every tie.
 
-Roles: `high` is the strongest model that works, `low` the lightest, `medium` the connector's own default when it
-works, else the one in between. `inventory.json` keeps the result a week; the session start refreshes it in the
-background when it is older or one of its models went over its quota, so a session never waits for it.
-`connectors.<name>.auto_models` in config.json still replaces any role by hand.
+Roles: `high` is the strongest model that works, `low` the lightest, `medium` the default the user (config.json) or
+the provider (Codex's first listed) set when it works, else the upper middle of those that answer. No model name is
+written in the code: every role comes from what the account offers. `inventory.json` keeps the result a week; the
+session start refreshes it in the background when it is older or one of its models went over its quota, so a session
+never waits for it. `connectors.<name>.auto_models` in config.json still replaces any role by hand.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from .connectors.codex import codex_home, offered_entries
 from .paths import home, read_json, replace_file
 
 INVENTORY_FILE = "inventory.json"
+NO_DISCOVERY = "MODEL_ROUTER_NO_DISCOVERY"  # "1": never ask the connectors (the tests set it)
 MAX_AGE = 7 * 24 * 3600.0  # seconds: a plan rarely changes; a quota hold or `router inventory --refresh` sooner
 ROLES: tuple[str, ...] = ("low", "medium", "high")
 # Gemini models that do not answer text questions, or are aliases and previews that move under the router's feet
@@ -85,7 +87,7 @@ def _gemini() -> tuple[list[Ranked], str | None]:
 
     first_working(list(reversed(priced)))  # high: the strongest that answers
     first_working(priced)  # low: the cheapest that answers
-    own = getattr(conn, "model", None)
+    own = connectors.settings("gemini").get("model")  # the user's own choice only: Gemini has no default here
     if isinstance(own, str) and own in dict(priced):
         check(own)
     ranked = [Ranked(m, out, PROBE_WORKS.get(said.get(m, "")), probe=said.get(m)) for m, out in priced]
@@ -112,17 +114,18 @@ DISCOVER = {"gemini": _gemini, "codex": _codex}
 
 def assign(ranked: list[Ranked], own: str | None) -> dict[str, str]:
     """Give each role a model among those that work (or were not probed): high the strongest, low the lightest,
-    medium the connector's default when it is usable, else the one in between. A tie goes to the current model over
-    a legacy one, then to the one listed first.
+    medium the default the user or the provider set when it is usable, else the upper middle of the models seen to
+    answer (of all usable ones when none was probed). A tie goes to the current model over a legacy one, then to the
+    one listed first. No model name is fixed here: all come from the account.
     """
     usable = [r for r in ranked if r.works is not False]
     if not usable:
         return {}
     high = min(range(len(usable)), key=lambda i: (-usable[i].rank, usable[i].legacy, i))
     low = min(range(len(usable)), key=lambda i: (usable[i].rank, usable[i].legacy, i))
-    middle = sorted(range(len(usable)), key=lambda i: (usable[i].rank, i))[len(usable) // 2]
-    names = [r.model for r in usable]
-    medium = own if own in names else usable[middle].model
+    seen = [r for r in usable if r.works] or usable
+    middle = sorted(seen, key=lambda r: r.rank)[len(seen) // 2]
+    medium = own if own in [r.model for r in usable] else middle.model
     return {"low": usable[low].model, "medium": medium, "high": usable[high].model}
 
 
@@ -153,6 +156,15 @@ def refresh(names: list[str] | None = None) -> dict[str, Any]:
     return state
 
 
+def role(name: str, risk: str) -> str | None:
+    """Return connector `name`'s model for `risk`, discovering this account's models first when none is kept yet."""
+    found = roles(name)
+    if not found and name in DISCOVER and os.environ.get(NO_DISCOVERY) != "1":
+        refresh([name])
+        found = roles(name)
+    return found.get(risk)
+
+
 def roles(name: str) -> dict[str, str]:
     """Return the roles inventory.json gives connector `name`'s models, or nothing before its first discovery."""
     found = (read_json(home() / INVENTORY_FILE).get(name) or {}).get("roles")
@@ -178,7 +190,7 @@ def refresh_in_background() -> bool:
     the network; return whether one started.
     """
     names = stale()
-    if not names or os.environ.get("MODEL_ROUTER_NO_DISCOVERY") == "1":
+    if not names or os.environ.get(NO_DISCOVERY) == "1":
         return False
     try:
         subprocess.Popen(  # noqa: S603 - our own module, fixed arguments

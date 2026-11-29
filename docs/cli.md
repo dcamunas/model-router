@@ -80,7 +80,7 @@ router delegate --discard ID      # drop it and its worktree
 #   --no-verify goes without a check; --risk critical needs --allow-critical; --verify-timeout SECONDS
 
 # Set a connector up, change a setting, or take it away; a key, token or secret is refused
-router config --connector gemini model=gemini-4-hydrogen effort=medium
+router config --connector gemini effort=medium   # model=<name> pins one; else the inventory's roles
 router config --connector codex off
 
 # Is everything in place: claude, the plugin and its Python, the settings, limits, floors and state

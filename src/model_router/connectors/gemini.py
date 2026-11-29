@@ -4,7 +4,7 @@ Only `ask` is offered (with or without a JSON schema); a whole delegated task ne
 The key comes from the environment (`GEMINI_API_KEY`) or, on macOS, from the keychain; it goes out in one header and is
 never stored, logged or put in an error message. Settings, under `connectors.gemini` in config.json:
 
-    model              the model to ask (default gemini-4-hydrogen, which has a free tier)
+    model              the model to ask (default: the `medium` role `router inventory` finds for this key)
     base_url           the API root, for a proxy or a test server
     key_env            the environment variable that holds the key (default GEMINI_API_KEY)
     keychain_service   the macOS keychain item that holds it (default gemini-api-key)
@@ -32,7 +32,6 @@ from ..catalog import Usage
 from . import base, prices
 from .base import ConnectorError, Request, Result
 
-DEFAULT_MODEL = "gemini-4-hydrogen"
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_KEY_ENV = "GEMINI_API_KEY"
 DEFAULT_KEYCHAIN_SERVICE = "gemini-api-key"
@@ -151,6 +150,20 @@ def answer_text(candidate: dict[str, Any]) -> str:  # Any: a decoded candidate
     return "".join(texts)
 
 
+def _discovered() -> str:
+    """Return the model this key's inventory gives the `medium` role, discovering it the first time.
+
+    Raises:
+        ConnectorError: `invalid` when no model of the key answers.
+    """
+    from .. import inventory  # here, not at the top: the inventory imports the connectors
+
+    model = inventory.role("gemini", "medium")
+    if model is None:
+        raise ConnectorError("invalid", "no Gemini model answers this key: `router inventory --refresh` says why")
+    return model
+
+
 class GeminiConnector:
     """Ask Gemini models through the API, with a key from the environment or the macOS keychain."""
 
@@ -167,7 +180,7 @@ class GeminiConnector:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Keep the settings; `opener` and `keychain` are replaced in tests."""
-        self.model: str = settings.get("model") or DEFAULT_MODEL
+        self.model: str | None = settings.get("model") or None  # None: the role this account's inventory gives
         self.base_url: str = str(settings.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
         self.key_env: str = settings.get("key_env") or DEFAULT_KEY_ENV
         self.keychain_service: str = settings.get("keychain_service") or DEFAULT_KEYCHAIN_SERVICE
@@ -246,12 +259,13 @@ class GeminiConnector:
 
     def _once(self, request: Request) -> Result:
         """Make one call and turn whatever happens into a Result."""
-        model = request.model or self.model
         started = time.monotonic()
+        model = request.model or self.model or ""
         try:
+            model = model or _discovered()
             result = self._ask(request, model)
         except ConnectorError as exc:
-            result = Result(self.name, model, error=exc)
+            result = Result(self.name, model or "?", error=exc)
         result.seconds = time.monotonic() - started
         return result
 

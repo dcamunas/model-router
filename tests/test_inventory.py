@@ -66,7 +66,7 @@ def test_auto_takes_the_discovered_roles_before_the_table(monkeypatch):
     write_config(connectors={"gemini": {}})
     both = {"gemini-4-hydrogen", "gemini-3.6-flash"}
     monkeypatch.setattr(inventory.connectors, "get", lambda name: FakeGemini(sorted(both), both))
-    assert auto.choose("ask", "summarize", "high").model == auto.MODELS["gemini"]["high"]  # not discovered: the table
+    assert auto.choose("ask", "summarize", "high").model is None  # never discovered (and not allowed to): its own
     inventory.refresh()
     assert auto.choose("ask", "summarize", "high").model == "gemini-4-hydrogen"  # neon is not on this account
     assert auto.choose("ask", "summarize", "low").model == "gemini-3.6-flash"
@@ -122,3 +122,49 @@ def test_a_busy_model_keeps_its_role_and_a_held_one_costs_no_call(monkeypatch):
     entry = inventory.discover("gemini")
     assert "gemini-4-neon" not in fake.probed  # held a week: its plan, no call spent
     assert entry["roles"]["high"] == "gemini-4-hydrogen"  # busy is unknown, not missing
+
+
+def test_gemini_without_a_model_asks_the_inventorys_medium_role():
+    from model_router.connectors.base import Request
+    from model_router.connectors.gemini import GeminiConnector
+
+    calls = []
+
+    def opener(req, timeout=None):
+        calls.append(req.full_url)
+        raise OSError("stop here")
+
+    path = home() / inventory.INVENTORY_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"gemini": {"at": time.time(), "roles": {"medium": "some-model"}}}))
+    os.environ.setdefault("GEMINI_API_KEY", "k")
+    GeminiConnector({}, opener=opener, sleep=lambda _s: None).run(Request("q"))
+    assert "/models/some-model:generateContent" in calls[0]
+    path.write_text("{}")
+    result = GeminiConnector({}, opener=opener, sleep=lambda _s: None).run(Request("q"))
+    assert result.error is not None and "router inventory --refresh" in result.error.message
+
+
+def test_medium_is_the_upper_middle_of_the_models_that_answer():
+    ranked = [Ranked("a", 1.0, True), Ranked("b", 2.0, None), Ranked("c", 3.0, None), Ranked("d", 7.0, True)]
+    assert assign(ranked, None)["medium"] == "d"  # of a and d, seen to answer: the upper one
+    assert assign([Ranked("a", 1.0), Ranked("b", 2.0), Ranked("c", 3.0)], None)["medium"] == "b"
+
+
+def test_no_connector_model_is_named_in_the_code():
+    """Every connector model comes from the account (inventory.py) or the user; only the price list names models."""
+    import re
+    from pathlib import Path
+
+    import model_router
+
+    root = Path(model_router.__file__).parent
+    named = re.compile(r"\b(gemini-\d|gpt-\d|o\d-)")
+    offenders = [
+        f"{path.relative_to(root)}:{n}"
+        for path in root.rglob("*.py")
+        if path.name != "prices.py"
+        for n, line in enumerate(path.read_text().splitlines(), 1)
+        if named.search(line)
+    ]
+    assert offenders == []

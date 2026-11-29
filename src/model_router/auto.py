@@ -1,17 +1,16 @@
 """`router ask auto` and `router delegate auto`: the connector, model and effort picked from the task's kind and risk.
 
-Like the start table of the Claude subagents, this table is an assumption until real runs correct it:
+Like the start table of the Claude subagents, this is an assumption until real runs correct it:
 
-- A question (`ask`) goes to Gemini, else to Codex. Low and medium risk run on the connector's own model (for Gemini
-  gemini-4-hydrogen, which has a free tier); high risk on its strongest listed one (gemini-4-neon). The effort is the
-  higher of what the kind needs (a summary little, a review a lot) and what the risk asks.
-- A delegated task (`delegate`) is code or agentic work, and goes to Codex with the effort of its risk.
+- A question (`ask`) goes to Gemini, else to Codex; a delegated task (`delegate`, code or agentic work) to Codex.
+- The model is the connector's role for the risk (`low`, `medium`, `high`), taken from what this account offers,
+  discovered and probed (`inventory.py`): no model name is written here. The effort is the higher of what the kind
+  needs (a summary little, a review a lot) and what the risk asks.
 - Critical work is never picked here: it stays in Claude, where a second model can cross-check it.
 
-The models come first from what this account offers, discovered and probed (`inventory.py`); the table below is the
-fallback until the first discovery. A connector is a candidate only when config.json sets it up, it is available
-(installed, signed in or with its key) and not over its quota. `connectors.<name>.auto_models` in config.json,
-`{"low": m, "medium": m, "high": m}`, replaces both for that connector.
+A connector is a candidate only when config.json sets it up, it is available (installed, signed in or with its key)
+and not over its quota. `connectors.<name>.auto_models` in config.json, `{"low": m, "medium": m, "high": m}`,
+replaces the discovered roles for that connector.
 """
 
 from __future__ import annotations
@@ -38,11 +37,6 @@ KIND_EFFORT: dict[str, str] = {
     "analysis": "high",
 }
 RISK_EFFORT: dict[str, str] = {"low": "low", "medium": "medium", "high": "high"}
-# None: the connector's own model (its `model` setting, or the CLI's default)
-MODELS: dict[str, dict[str, str | None]] = {
-    "gemini": {"low": None, "medium": None, "high": "gemini-4-neon"},
-    "codex": {"low": None, "medium": None, "high": "gpt-5.6-terra"},
-}
 
 
 class ChoiceError(ValueError):
@@ -74,15 +68,12 @@ def _ready(name: str) -> tuple[bool, str]:
 
 def _model(name: str, risk: str) -> str | None:
     """Return the model for `name` at `risk`: config.json's `auto_models` first, then the role this account's
-    inventory gives (`inventory.py`), then the table, for a connector not discovered yet.
+    inventory gives (`inventory.py`), discovered the first time; None leaves the connector's own model.
     """
     own = connectors.settings(name).get("auto_models")
     if isinstance(own, dict) and isinstance(own.get(risk), str):
         return own[risk]
-    found = inventory.roles(name)
-    if found:
-        return found.get(risk)
-    return MODELS.get(name, {}).get(risk)
+    return inventory.role(name, risk)
 
 
 def _own_model(name: str) -> str | None:

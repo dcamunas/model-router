@@ -6,7 +6,7 @@ and one line in FACTORIES; the CLI, the log, the limits and `router doctor` take
 
 Settings live under `connectors` in config.json, per connector (`router config --connector NAME key=value`):
 
-    {"connectors": {"gemini": {"model": "gemini-4-hydrogen"}, "codex": {"command": "codex", "model": "gpt-6.1-terra"}}}
+    {"connectors": {"gemini": {}, "codex": {"command": "codex"}}}   # a "model" in either pins it; else discovered
 
 A connector is configured when its name is there; `configured()` lists them, in the order of FACTORIES.
 """

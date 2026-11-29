@@ -286,7 +286,7 @@ def limit_key(name: str, model: str | None = None) -> str:
 
 
 def connector_of(key: str) -> str:
-    """Return the connector a limits.json key belongs to (`gemini/gemini-4-carbon` -> `gemini`)."""
+    """Return the connector a limits.json key belongs to (`gemini/<model>` -> `gemini`)."""
     return key.split("/", 1)[0]
 
 
