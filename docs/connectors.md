@@ -201,8 +201,9 @@ for review and analysis. A `--model` or `--effort` you pass wins over the table.
 (`router: auto: analysis/high -> gemini/gemini-4-hydrogen, effort high`). `connectors.<name>.auto_models` in
 config.json, `{"low": "...", "medium": "...", "high": "..."}`, replaces the roles for that connector.
 
-When a role's model is over its quota, `auto` uses the connector's own model instead, in the same call, and the
-next session start discovers the roles again.
+When a role's model is over its quota, `auto` takes the next free role of the account (medium, then high, then low)
+in the same call, and the choice says which were held. When every model of a connector is held, it goes to the next
+connector, and to Claude when none is left. The next session start discovers the roles again.
 
 The ranking is an assumption (price and description stand for capability), like the Claude start table, until
 real runs correct it.

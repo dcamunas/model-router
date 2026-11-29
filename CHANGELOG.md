@@ -2,7 +2,7 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.32.0] - 2026-11-29
 
 ### Added
 
@@ -21,6 +21,8 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
   and at medium solving the same share, so the default judge costs about half. A critical review with the chat on
   Opus now crosses to Fable instead of staying unchecked; a model over its usage limit drops out until it resets.
   With a single model, the judge is its strongest other cell up to `xhigh`. `router config --judge` still pins one.
+- `auto` moves a role whose model is over its quota to the next free role of the account before giving the
+  connector up, instead of leaving it on a model that may be held too.
 - `router inventory` rediscovers when a role's model goes over its quota after the discovery, not at every session
   start while a hold it already knew lasts.
 - No connector model is named in the code any more: `auto`'s fixed table and Gemini's default model are gone. With
