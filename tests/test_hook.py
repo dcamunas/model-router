@@ -133,13 +133,11 @@ def test_critical_review_crosses_to_another_model_than_the_chat(tmp_path, state)
     event["transcript_path"] = _transcript(tmp_path, {"type": "assistant", "message": {"model": "claude-opus-5-5"}})
     out = routed(event)
     updated = out["hookSpecificOutput"]["updatedInput"]
-    assert (updated["model"], updated["effort"]) == (
-        "fable",
-        "xhigh",
-    )  # review x critical = opus/high, crossed to the strongest model
+    # review x critical = opus/high, crossed to the strongest model at its recommended effort
+    assert (updated["model"], updated["effort"]) == ("fable", "high")
     assert out["systemMessage"].endswith("cross-checked against the chat")
     record = json.loads((state / "hook.jsonl").read_text().strip().splitlines()[-1])
-    assert record["cell"] == "fable/xhigh" and "another model than the chat (opus)" in record["cross"]
+    assert record["cell"] == "fable/high" and "another model than the chat (opus)" in record["cross"]
 
 
 def test_a_strange_transcript_line_does_not_stop_the_routing(tmp_path):

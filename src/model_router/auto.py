@@ -76,6 +76,24 @@ def _model(name: str, risk: str) -> str | None:
     return inventory.role(name, risk)
 
 
+def _free_model(name: str, risk: str) -> tuple[str | None, list[str]]:
+    """Return the model for `risk`, or, when its quota is held, the next role of the account that is free (medium,
+    then high, then low), and the held ones skipped. A provider that counts quota per model, as Gemini does, often
+    has another model free; None when there is no role to take or every one is held.
+    """
+    wanted = _model(name, risk)
+    if wanted is None or not limited_until(name, wanted):
+        return wanted, []
+    held = [wanted]
+    for other in ("medium", "high", "low"):
+        model = _model(name, other)
+        if model and model not in held:
+            if not limited_until(name, model):
+                return model, [f"{m}: over its quota" for m in held]
+            held.append(model)
+    return None, [f"{m}: over its quota" for m in held]
+
+
 def _own_model(name: str) -> str | None:
     """Return the model a connector runs when none is asked (its `model` setting, or its built-in default)."""
     try:
@@ -106,10 +124,10 @@ def choose(mode: str, kind: str, risk: str) -> Choice:
     skipped: list[str] = []
     for name in ASK_ORDER if mode == "ask" else DELEGATE_ORDER:
         ok, why = _ready(name)
-        model = _model(name, risk) if ok else None
-        if ok and model and limited_until(name, model):
-            skipped.append(f"{model}: over its quota")  # a per-model quota: the connector's own model may be free
-            model = None
+        model, held = _free_model(name, risk) if ok else (None, [])
+        skipped += held
+        if ok and held and model is None and _own_model(name) is None:
+            ok, why = False, "every model of this account over its quota"
         if ok and limited_until(name, _own_model(name)):
             ok, why = False, f"{_own_model(name)} over its quota"
         if not ok:

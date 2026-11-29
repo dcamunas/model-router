@@ -61,7 +61,7 @@ class Ranked:
     rank: float
     works: bool | None = None  # None: not probed (Codex, or a Gemini model no role needed)
     legacy: bool = False  # an older model the provider still lists: it loses every tie, at both ends
-    probe: str | None = None  # what its probe said (PROBE_WORKS), `held` when a quota hold spared the call
+    probe: str | None = None  # what its probe said (PROBE_WORKS); a quota hold answers for it without a call
 
 
 def _gemini() -> tuple[list[Ranked], str | None]:
@@ -132,11 +132,13 @@ def assign(ranked: list[Ranked], own: str | None) -> dict[str, str]:
 def discover(name: str) -> dict[str, Any]:
     """Ask connector `name` what it offers this account and return its inventory entry (models, roles, when)."""
     ranked, own = DISCOVER[name]()
+    roles = assign(ranked, own)
     return {
         "at": time.time(),
         "models": [{"model": r.model, "rank": r.rank, "works": r.works, "legacy": r.legacy, "probe": r.probe} for r in ranked],
         "default": own,
-        "roles": assign(ranked, own),
+        "roles": roles,
+        "held": sorted({m for m in roles.values() if limited_until(name, m)}),
     }
 
 
@@ -172,14 +174,17 @@ def roles(name: str) -> dict[str, str]:
 
 
 def stale(now: float | None = None) -> list[str]:
-    """Return the connectors set up whose inventory is missing, older than MAX_AGE, or has a role over its quota."""
+    """Return the connectors set up whose inventory is missing, older than MAX_AGE, or has a role that went over its
+    quota after it was discovered (one already held then would come out the same, at every session start).
+    """
     moment = time.time() if now is None else now
     state = read_json(home() / INVENTORY_FILE)
     out = []
     for name in (n for n in connectors.configured() if n in DISCOVER):
         entry = state.get(name) or {}
         age = moment - float(entry.get("at") or 0)
-        held = any(limited_until(name, m) for m in (entry.get("roles") or {}).values() if isinstance(m, str))
+        known = set(entry.get("held") or [])  # held when it was discovered: discovering again would find the same
+        held = any(limited_until(name, m) and m not in known for m in (entry.get("roles") or {}).values() if isinstance(m, str))
         if age > MAX_AGE or held:
             out.append(name)
     return out

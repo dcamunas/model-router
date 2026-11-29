@@ -15,10 +15,14 @@ Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions f
 
 ### Changed
 
-- The cross-check judge is the most capable model the account has available, at `xhigh`, not the fixed `opus/xhigh`:
-  Fable when it is listed and its window is open, else Opus, else Sonnet. A critical review with the chat on Opus now
-  crosses to Fable instead of staying unchecked; a model over its usage limit drops out until it resets. An account
-  without Fable keeps `opus/xhigh`; `router config --judge` still pins one.
+- The cross-check judge is the most capable model the account has available, at the effort its provider recommends,
+  not the fixed `opus/xhigh`: Fable at high when it is listed and its window is open, else Opus at medium, else
+  Sonnet at high. Nothing measured a judge doing better at `xhigh`, and the bench of 21/10/2026 found Opus at low
+  and at medium solving the same share, so the default judge costs about half. A critical review with the chat on
+  Opus now crosses to Fable instead of staying unchecked; a model over its usage limit drops out until it resets.
+  With a single model, the judge is its strongest other cell up to `xhigh`. `router config --judge` still pins one.
+- `router inventory` rediscovers when a role's model goes over its quota after the discovery, not at every session
+  start while a hold it already knew lasts.
 - No connector model is named in the code any more: `auto`'s fixed table and Gemini's default model are gone. With
   no `model` set, every role comes from the account's inventory, discovered the first time it is needed; a test
   fails if a model name comes back outside the price list.

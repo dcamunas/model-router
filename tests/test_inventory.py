@@ -168,3 +168,18 @@ def test_no_connector_model_is_named_in_the_code():
         if named.search(line)
     ]
     assert offenders == []
+
+
+def test_a_role_held_at_discovery_does_not_rediscover_at_every_session(monkeypatch):
+    from model_router.connectors import base
+
+    write_config(connectors={"gemini": {}})
+    base.note_limit("gemini", base.ConnectorError("limited", "spent today", until=None, model="gemini-4-hydrogen"))
+    path = home() / inventory.INVENTORY_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {"at": time.time(), "roles": {"high": "gemini-4-hydrogen"}, "held": ["gemini-4-hydrogen"]}
+    path.write_text(json.dumps({"gemini": entry}))
+    assert inventory.stale() == []  # held already when discovered: the same result again
+    entry["held"] = []
+    path.write_text(json.dumps({"gemini": entry}))
+    assert inventory.stale() == ["gemini"]  # held since: discover again

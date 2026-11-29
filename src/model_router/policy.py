@@ -1,6 +1,6 @@
 """Routing policy: which cell starts a task. Everything is a table you can read and edit, and a project's tuning
 (`projects.py`) moves a start cell where its subagents keep failing. A critical review that would run on the chat's
-own model moves to the judge cell (the strongest available model at xhigh unless configured) on another model, so
+own model moves to the judge cell (the strongest available model at its recommended effort unless configured) on another model, so
 the check stays a cross-check between models. The judge does not have to outrank the worker: it has to be
 independent and good enough, and it never thinks above `xhigh`.
 """
@@ -50,9 +50,10 @@ DEFAULT_MIN_EFFORT = "low"
 # How much checking each risk calls for; a review at `full` gets the cross-check of the hook (`hook._cross_review`).
 VERIFY_BY_RISK: dict[str, str] = {"low": "none", "medium": "none", "high": "light", "critical": "full"}
 
-# The cross-check judge is the most capable model the user has available, at JUDGE_MAX_EFFORT, unless `judge` in
-# config.json names one: no model is fixed here, so an account with a stronger model gets it, and one without gets
-# the best it has.
+# The cross-check judge is the most capable model the user has available, at the effort its provider recommends (the
+# catalogue's `default_effort`: Opus medium, Fable high), unless `judge` in config.json names one. No model or effort
+# is fixed here: an account with a stronger model gets it, one without gets the best it has. Nothing measured a judge
+# at a higher effort doing better, and on the bench of 21/10/2026 Opus at low and at medium solved the same share.
 JUDGE_MAX_EFFORT = "xhigh"  # a judge reads and decides; thinking above this on a verdict is cost, not accuracy
 
 
@@ -97,15 +98,15 @@ def models_note() -> str | None:
 
 
 def default_judge_cell(models: Iterable[str] | None = None) -> Cell:
-    """Return the strongest model among `models` (the available ones when None) at the judge's top effort, whatever
-    the settings say. A model over its usage limit is not among the available ones, so the judge steps down to the
-    next until its window resets.
+    """Return the strongest model among `models` (the available ones when None) at its recommended effort, capped at
+    JUDGE_MAX_EFFORT, whatever the settings say. A model over its usage limit is not among the available ones, so
+    the judge steps down to the next until its window resets.
     """
     avail = [resolve_model(m) for m in (available_models() if models is None else models)]
     if not avail:
         avail = list(MODELS)
     top = max(avail, key=lambda m: (MODELS[m].tier, m))
-    return _at(top, JUDGE_MAX_EFFORT)
+    return _cap_effort(_at(top, MODELS[top].default_effort))
 
 
 def default_judge(models: Iterable[str] | None = None) -> Cell:
@@ -125,7 +126,8 @@ def default_judge(models: Iterable[str] | None = None) -> Cell:
 
 def _full_judge(worker: Cell, *, judge: Cell, cells: list[Cell]) -> Cell:
     """Return `judge` when the worker is on another model; else the next model up at low effort, else the model
-    below at the judge's effort, else another cell of the worker's model at or under it, else the worker's own.
+    below at the judge's effort, else the strongest other cell of the worker's model up to JUDGE_MAX_EFFORT, else the
+    worker's own.
     """
     if worker.model != judge.model:
         return judge
@@ -136,7 +138,10 @@ def _full_judge(worker: Cell, *, judge: Cell, cells: list[Cell]) -> Cell:
     below = [m for m in models if MODELS[m].tier < worker.tier]
     if below:  # the highest tier below
         return _at(max(below, key=lambda m: MODELS[m].tier), judge.effort)
-    same = [c for c in cells if c.model == worker.model and c != worker and c.effort_rank <= judge.effort_rank]
+    # one model only: independence comes from another cell, the strongest a judge may use (a judge's own effort, the
+    # model's recommended one, would leave a weaker check than the worker's)
+    top = EFFORTS.index(JUDGE_MAX_EFFORT)
+    same = [c for c in cells if c.model == worker.model and c != worker and c.effort_rank <= top]
     if not same:
         return _cap_effort(worker)
     return max(same, key=lambda c: c.effort_rank)

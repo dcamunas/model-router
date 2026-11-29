@@ -79,6 +79,7 @@ def test_what_auto_never_hands_out(fakes, mode, kind, risk):
 
 
 def test_a_spent_strong_model_falls_back_to_the_connectors_own(fakes):
+    fakes["gemini"].model = "pinned-by-the-user"  # a `model` setting: the connector's own, free
     until = clock.now() + timedelta(hours=8)
     limits.record_failure("gemini/gemini-4-neon", limits.Probe("rejected", until=until, window="gemini/gemini-4-neon"))
     choice = auto.choose("ask", "analysis", "high")
@@ -121,3 +122,16 @@ def test_router_ask_auto_falls_back_in_the_same_call_when_the_strong_model_is_sp
     out = capsys.readouterr()
     assert "the answer" in out.out and "gemini-4-neon is over its quota; asking gemini's own model" in out.err
     assert [r.model for r in gemini.requests] == ["gemini-4-neon", None]
+
+
+def test_a_held_role_moves_to_another_free_role_of_the_account(fakes):
+    until = clock.now() + timedelta(hours=1)
+    roles = {"low": "g-lite", "medium": "g-mid", "high": "g-top"}
+    (home() / inventory.INVENTORY_FILE).write_text(json.dumps({"gemini": {"at": 1.0, "roles": roles}}))
+    limits.record_failure("gemini/g-top", limits.Probe("rejected", until=until, window="gemini/g-top"))
+    choice = auto.choose("ask", "analysis", "high")
+    assert (choice.name, choice.model) == ("gemini", "g-mid") and "g-top: over its quota" in choice.reason
+    for model in ("g-mid", "g-lite"):
+        limits.record_failure(f"gemini/{model}", limits.Probe("rejected", until=until, window=f"gemini/{model}"))
+    choice = auto.choose("ask", "analysis", "high")  # every Gemini model held: Codex instead
+    assert choice.name == "codex" and "every model of this account over its quota" in choice.reason

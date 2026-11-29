@@ -104,9 +104,13 @@ A critical review never runs on the model serving the chat: it is the only check
 since no hook can change the chat's model. When the start cell is on the chat's model, the hook moves the
 review to the judge cell:
 
-- The most capable model **your account has available** at `xhigh` (Fable when you list it and its window is open,
-  else Opus, else Sonnet), unless `router config --judge` pins one. Nothing names a model: a model over its usage
-  limit drops out until it resets, and the judge steps down with it.
+- The most capable model **your account has available**, at the effort its provider recommends: Fable at high when
+  you list it and its window is open, else Opus at medium, else Sonnet at high. `router config --judge` pins
+  another. Nothing names a model: a model over its usage limit drops out until it resets, and the judge steps down
+  with it. Nothing measured a judge doing better above its recommended effort; on the bench of 21/10/2026 Opus at
+  low and at medium solved the same share, Sonnet at low and at medium too.
+- With a single model, the judge is its strongest other cell up to `xhigh`: independence then comes from the cell,
+  and a judge weaker than the worker would add little.
 - When the start cell is already on the judge's model, the judge moves to the next model up at low effort (a
   pinned Opus judge, an Opus review: Fable at low), or to the model below at the judge's effort when nothing is
   above (a Fable review is judged by Opus). The check stays a cross-check between models.
