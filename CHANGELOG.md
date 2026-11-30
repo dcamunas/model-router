@@ -2,6 +2,18 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [0.33.1] - 2026-11-30
+
+### Fixed
+
+- The "plan strong, execute cheap" pattern told Claude that `kind: code, risk: medium` lands on the efficient cell;
+  the start table puts it on opus/low. The skill now says `risk: low` is the cheap cell and `medium` moves up.
+
+### Changed
+
+- "When you are stuck" calls the session's `advisor` tool when one is attached, and keeps the high-risk analysis
+  subagent as the fallback for accounts and platforms without it.
+
 ## [0.33.0] - 2026-11-30
 
 ### Added

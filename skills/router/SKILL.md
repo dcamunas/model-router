@@ -105,9 +105,10 @@ account has and code on a cheaper one.
    constraints it needs. Ask for a plan another agent could follow without this conversation: files to touch,
    the steps in order, the check that proves each, and what not to do. Read-only, so it also carries little
    context.
-2. Execute: a subagent per independent step, first line `kind: code, risk: low` or `medium`, with the plan's
-   step pasted in whole. The hook puts it on the efficient cell, and `router delegate auto` can take a step that
-   has a check.
+2. Execute: a subagent per independent step, first line `kind: code, risk: low`, with the plan's step pasted
+   in whole. That is the efficient cell (sonnet/medium on a default account); at `risk: medium` the table
+   moves code up (opus/low), so use it only for a step that really needs it. `router plan --kind code --risk low`
+   shows the cell on this account. `router delegate auto` can take a step that has a check.
 3. If a step fails its check twice, go back to the plan with the reason, not to a third attempt.
 
 Skip it when the task is small or clear: the plan costs a brief and a reading, and a cheap model told what to
@@ -116,9 +117,10 @@ do is only cheaper when what to do was the hard part. It never replaces the revi
 ## When you are stuck
 
 The hook cannot see that you are struggling: no automatic step raises the chat's model. After two failed
-attempts at the same problem, ask for a second opinion before a third: a subagent with first line
-`kind: analysis, risk: high, access: read`, the problem, what you tried and why it failed. That lands on the
-strongest model the account has, in a fresh context, for the price of one brief.
+attempts at the same problem, ask for a second opinion before a third. If an `advisor` tool is attached to
+this session, call it: it sees the whole conversation, which a brief never carries. Without one, launch a
+subagent with first line `kind: analysis, risk: high, access: read`, the problem, what you tried and why it
+failed. That lands on the strongest model the account has, in a fresh context, for the price of one brief.
 
 ## Verifying your own design
 
