@@ -2,6 +2,14 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [0.32.1] - 2026-11-30
+
+### Fixed
+
+- `router doctor --live` asks a connector once more after a timeout. Gemini's latency swings from 3 s to over a
+  minute for the same one-word question, and a single slow answer failed the check of a working connector. Any other
+  error still fails at once.
+
 ## [0.32.0] - 2026-11-29
 
 ### Added

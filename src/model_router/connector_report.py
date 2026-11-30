@@ -12,10 +12,11 @@ from typing import Any  # Any: decoded JSON (config values, log records)
 
 from . import clock, connectors, usage
 from .connectors import base
-from .connectors.base import ConnectorError, Request
+from .connectors.base import Connector, ConnectorError, Request
 from .fmt import money, table
 from .paths import home, read_config, read_jsonl, write_config
 
+LIVE_TIMEOUT = 60  # seconds `doctor --live` waits for a connector's one-word answer
 SECRET_WORDS = ("key", "apikey", "token", "secret", "password")  # a setting named with one of these words is a credential
 WHERE_SECRETS_ARE = ("key_env", "keychain_service")  # these name where a key is kept, never the key
 LIST_KEYS = ("models", "verify_env")
@@ -120,12 +121,22 @@ def doctor_lines(*, live: bool) -> tuple[list[tuple[bool, str]], list[str]]:
             (True, f"connector {name}: available ({why}){_hold(name)}" if why else f"connector {name}: available{_hold(name)}")
         )
         if live:
-            result = connector.run(Request("Reply with the word ok.", mode="ask", timeout=60))
-            if result.error is None:
-                checks.append((True, f"live call (connector {name}): ok in {result.seconds:.1f}s"))
-            else:
-                checks.append((False, f"live call (connector {name}): {result.error.kind}: {result.error.message}"))
+            checks.append(_live_check(name, connector))
     return checks, warnings
+
+
+def _live_check(name: str, connector: Connector) -> tuple[bool, str]:
+    """Ask `connector` one word; a timeout is asked once more, since a provider's latency is erratic (Gemini's
+    went from 3 s to over 60 s for the same question) and one slow answer is not a broken connector.
+    """
+    request = Request("Reply with the word ok.", mode="ask", timeout=LIVE_TIMEOUT)
+    result = connector.run(request)
+    retried = result.error is not None and result.error.kind == "timeout"
+    if retried:
+        result = connector.run(request)
+    if result.error is not None:
+        return False, f"live call (connector {name}): {result.error.kind}: {result.error.message}{' (twice)' if retried else ''}"
+    return True, f"live call (connector {name}): ok in {result.seconds:.1f}s{' (after a timeout)' if retried else ''}"
 
 
 def _tokens(record: dict[str, Any]) -> int:

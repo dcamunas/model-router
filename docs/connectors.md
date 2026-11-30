@@ -231,7 +231,7 @@ router config --delegate-at off    # never ask
 
 - `router doctor` has one line per configured connector: `connector gemini: available`, or a warning
   `not available (what to set)`. A spent quota adds `; quota held until <time>`. `--live` makes each available
-  connector answer one `ask`.
+  connector answer one `ask` (60 s), asked once more if it times out, because provider latency is erratic.
 - `router stats` ends with a table per connector and model: calls, errors, checks passed/failed/unverified,
   delegations accepted of those decided (per model since 0.32; an older verdict counts on the model-less row),
   tokens, cost and median seconds.

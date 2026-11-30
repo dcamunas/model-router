@@ -107,6 +107,29 @@ def test_doctor_live_asks_only_available_connectors(monkeypatch, capsys):
     assert "FAIL   live call (connector codex): limited" in capsys.readouterr().out
 
 
+def test_doctor_live_asks_again_after_one_timeout(monkeypatch, capsys):
+    write_config(connectors={"codex": {}})
+    fake = Fake(error=ConnectorError("timeout", "slow"))
+    _use(monkeypatch, fake)
+    assert main(["doctor", "--live"]) == 1
+    assert fake.calls == 2 and "FAIL   live call (connector codex): timeout: slow (twice)" in capsys.readouterr().out
+
+    answers = iter([ConnectorError("timeout", "slow"), None])
+    fake = Fake()
+    fake.run = lambda request: Result("codex", "gpt-test", text="ok", seconds=0.5, error=next(answers))
+    _use(monkeypatch, fake)
+    main(["doctor", "--live"])
+    assert "ok     live call (connector codex): ok in 0.5s (after a timeout)" in capsys.readouterr().out
+
+
+def test_doctor_live_does_not_ask_again_after_another_error(monkeypatch):
+    write_config(connectors={"codex": {}})
+    fake = Fake(error=ConnectorError("limited", "quota"))
+    _use(monkeypatch, fake)
+    main(["doctor", "--live"])
+    assert fake.calls == 1
+
+
 def test_doctor_warns_when_a_connector_cannot_load(monkeypatch, capsys):
     write_config(connectors={"codex": {}})
 
