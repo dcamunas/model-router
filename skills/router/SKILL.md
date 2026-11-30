@@ -95,6 +95,31 @@ The plugin brings the `router` command; until the first session has built its en
 
 5. In the final message say which cell solved it and how many attempts it took.
 
+## Plan strong, execute cheap
+
+For work that is large or ambiguous, where the cost is in deciding what to build and not in typing it, split
+it in two launches. Nothing new is needed: the start table already puts analysis on the strongest model the
+account has and code on a cheaper one.
+
+1. Plan: a subagent with first line `kind: analysis, risk: high, access: read`, the goal and the files or
+   constraints it needs. Ask for a plan another agent could follow without this conversation: files to touch,
+   the steps in order, the check that proves each, and what not to do. Read-only, so it also carries little
+   context.
+2. Execute: a subagent per independent step, first line `kind: code, risk: low` or `medium`, with the plan's
+   step pasted in whole. The hook puts it on the efficient cell, and `router delegate auto` can take a step that
+   has a check.
+3. If a step fails its check twice, go back to the plan with the reason, not to a third attempt.
+
+Skip it when the task is small or clear: the plan costs a brief and a reading, and a cheap model told what to
+do is only cheaper when what to do was the hard part. It never replaces the review of a critical result.
+
+## When you are stuck
+
+The hook cannot see that you are struggling: no automatic step raises the chat's model. After two failed
+attempts at the same problem, ask for a second opinion before a third: a subagent with first line
+`kind: analysis, risk: high, access: read`, the problem, what you tried and why it failed. That lands on the
+strongest model the account has, in a fresh context, for the price of one brief.
+
 ## Verifying your own design
 
 You, the main chat, have no automatic verifier or escalation: no hook can change your model. When

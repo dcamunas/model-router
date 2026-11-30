@@ -2,6 +2,19 @@
 
 Format from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [0.33.0] - 2026-11-30
+
+### Added
+
+- The `router` skill teaches two patterns that need no new code: **plan strong, execute cheap** (an analysis
+  subagent on the strongest model writes the plan, read-only; code subagents on the efficient cell execute each step)
+  and **when you are stuck** (after two failed attempts, a high-risk analysis subagent gives a second opinion).
+
+### Changed
+
+- `docs/how-it-decides.md` says what the judge is and is not: always one of the account's Claude models, run by a
+  `risk: critical` declaration and not by the chat finding a task hard.
+
 ## [0.32.1] - 2026-11-30
 
 ### Fixed

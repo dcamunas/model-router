@@ -100,6 +100,11 @@ A test, when there is one, always comes first and is final when it fails.
 
 **A fixed choice, not a climb up the lattice.**
 
+What the judge is and is not: it is always one of **your Claude models** (the `models` of `router config`), never a
+connector's, whatever the connector's model is worth; it runs when a review is declared `risk: critical`, not when
+the chat finds a task hard, since nothing can see that. For a second opinion on a problem that resists, the
+`router` skill has Claude ask a high-risk analysis subagent, which the start table puts on the strongest model.
+
 A critical review never runs on the model serving the chat: it is the only check the chat's own work gets,
 since no hook can change the chat's model. When the start cell is on the chat's model, the hook moves the
 review to the judge cell:
